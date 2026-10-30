@@ -1,0 +1,25 @@
+:root {
+  --color-bg: #f4f8f7;
+  --color-surface: #ffffff;
+  --color-soft: #e5f4f0;
+  --color-primary: #087c72;
+  --color-ink: #142b35;
+  --color-muted: #607572;
+  --color-line: #d8e5e1;
+  --color-logo: #132530;
+  --color-logo-accent: #069487;
+  --font-body: "Pretendard", "Malgun Gothic", sans-serif;
+  --font-brand: "Inter", sans-serif;
+  --radius-button: 12px;
+  --radius-card: 24px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-6: 48px;
+  --page-gutter: 64px;
+  --page-width: 1512px;
+}
+@media (max-width: 900px) { :root { --page-gutter: 24px; } }
+@media (max-width: 480px) { :root { --page-gutter: 20px; } }
+

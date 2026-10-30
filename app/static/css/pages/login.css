@@ -1,0 +1,57 @@
+/* Figma 248:1176 — E:UM · 09 로그인. 넓이는 유동적으로, 높이는 내용에 맞춥니다. */
+.login-page { width: 100%; max-width: var(--page-width); min-height: calc(100dvh - 220px); margin-inline: auto; padding: 32px 40px 80px; }
+.login-heading { margin-bottom: 32px; }
+.login-breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; color: var(--color-muted); font-size: 14px; line-height: 17px; }
+.login-breadcrumb [aria-current] { color: var(--color-primary); font-weight: 600; }
+.login-heading h1 { margin-bottom: 12px; font-size: 36px; font-weight: 600; line-height: 1.3; }
+.login-heading > p { color: var(--color-muted); font-size: 18px; line-height: 1.6; }
+.login-content { width: 100%; max-width: 960px; margin-inline: auto; }
+.login-notice { display: flex; align-items: center; gap: 12px; padding: 20px; margin-bottom: 24px; border-radius: 16px; font-size: 15px; line-height: 1.6; }
+.login-notice img, .login-breadcrumb img { flex: none; display: block; }
+.login-card { display: grid; grid-template-columns: 244px minmax(0, 1fr); gap: 40px; padding: 32px; border-radius: 20px; background: var(--color-surface); }
+.login-card-intro { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.login-kicker { color: var(--color-primary); font-size: 14px; font-weight: 600; line-height: 17px; }
+.login-card-intro h2 { font-size: 24px; font-weight: 600; line-height: 1.6; }
+.login-card-intro > p:last-child { color: var(--color-muted); font-size: 15px; line-height: 1.6; word-break: normal; overflow-wrap: anywhere; }
+.login-form { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.login-field { display: flex; flex-direction: column; gap: 10px; }
+.login-field > label { color: #20242a; font-size: 16px; font-weight: 600; line-height: 19px; }
+.login-field > label span { color: #005bac; }
+.login-field input { width: 100%; min-width: 0; height: 50px; padding: 0 16px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); color: var(--color-ink); font-size: 16px; }
+.login-field input::placeholder { color: var(--color-ink); opacity: 0.5; }
+.login-field input:focus { outline: none; border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.login-password { position: relative; }
+.login-password input { padding-right: 60px; }
+.password-toggle { position: absolute; inset: 3px 4px 3px auto; width: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; }
+.password-toggle[aria-pressed="true"] { background: var(--color-soft); }
+.login-error { color: #b5443c; font-size: 14px; line-height: 1.6; }
+.login-remember { position: relative; display: flex; align-items: center; gap: 10px; width: fit-content; cursor: pointer; font-size: 15px; line-height: 20px; }
+.login-remember > input { position: absolute; width: 20px; height: 20px; margin: 0; opacity: 0; }
+.login-checkbox { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border: 1px solid var(--color-line); border-radius: 4px; background: white; }
+.login-checkbox img { visibility: hidden; }
+.login-remember input:checked + .login-checkbox { border-color: #005bac; background: var(--color-primary); }
+.login-remember input:checked + .login-checkbox img { visibility: visible; }
+.login-remember input:focus-visible + .login-checkbox { outline: 3px solid var(--color-primary); outline-offset: 4px; }
+.login-submit { width: 100%; min-height: 52px; border: 1px solid #005bac; border-radius: 8px; padding: 12px 20px; }
+.login-help { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; color: var(--color-muted); font-size: 15px; line-height: 19px; }
+.login-help > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.login-signup { color: var(--color-primary); font-weight: 600; transition: color 150ms ease; }
+.login-help a:hover, .login-breadcrumb a:hover { color: var(--color-primary); }
+.login-help .login-signup:hover { color: #065f57; }
+/* .login-security, .login-preview-note { color: var(--color-muted); font-size: 14px; line-height: 1.6; } */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 1000px) {
+  .login-card { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); gap: 28px; }
+}
+@media (max-width: 760px) {
+  .login-page { min-height: auto; padding: 28px var(--page-gutter) 64px; }
+  .login-card { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px; }
+  .login-heading h1 { font-size: 30px; }
+  .login-heading > p { font-size: 16px; }
+  .login-notice { align-items: flex-start; padding: 16px 0; }
+  .login-notice img { margin-top: 2px; }
+}
+@media (max-width: 380px) {
+  .login-card { padding: 20px; }
+  .login-help { gap: 14px; font-size: 14px; }
+}

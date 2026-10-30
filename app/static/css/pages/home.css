@@ -1,0 +1,3 @@
+.home-intro { padding-block: 80px; background: var(--color-soft); }
+.home-intro .container { display: flex; flex-direction: column; gap: 22px; }
+
