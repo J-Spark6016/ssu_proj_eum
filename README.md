@@ -27,7 +27,7 @@ ssu_proj_eum/
 │  │  │  └─ index.html            # 01 홈 화면 (본문 준비 중)
 │  │  ├─ auth/
 │  │  │  ├─ login.html            # 로그인 화면 (인증 기능 없음)
-│  │  │  ├─ signup.html           # 회원가입 준비 중 화면
+│  │  │  ├─ signup.html           # 회원가입 화면 (입력 검증 UI, 계정 생성 없음)
 │  │  │  ├─ find-id.html          # 아이디 찾기 준비 중 화면
 │  │  │  └─ reset-password.html   # 비밀번호 재설정 준비 중 화면
 │  │  ├─ map/
@@ -48,14 +48,16 @@ ssu_proj_eum/
 │     │  ├─ components.css       # 헤더·푸터·버튼 등 공통 스타일
 │     │  └─ pages/
 │     │     ├─ home.css          # 홈 전용 스타일
-│     │     └─ login.css         # 로그인 전용 스타일
+│     │     ├─ login.css         # 로그인·회원가입 공통 계정 UI 스타일
+│     │     └─ signup.css        # 회원가입 전용 스타일
 │     ├─ js/
 │     │  ├─ common.js            # 모바일 메뉴 UI 동작
 │     │  ├─ components/
 │     │  │  └─ .gitkeep          # 공통 UI 스크립트 폴더 유지
 │     │  └─ pages/
 │     │     ├─ .gitkeep          # 페이지 스크립트 폴더 유지
-│     │     └─ login.js          # 비밀번호 표시·미리보기 안내
+│     │     ├─ login.js          # 비밀번호 표시·미리보기 안내
+│     │     └─ signup.js         # 입력 조건·비밀번호 일치 UI
 │     ├─ images/
 │     │  └─ .gitkeep             # 이미지 폴더 유지
 │     └─ icons/

@@ -8,7 +8,10 @@
   <link rel="stylesheet" href="../../static/css/tokens.css">
   <link rel="stylesheet" href="../../static/css/base.css">
   <link rel="stylesheet" href="../../static/css/components.css">
+  <link rel="stylesheet" href="../../static/css/pages/login.css">
+  <link rel="stylesheet" href="../../static/css/pages/signup.css">
   <script src="../../static/js/common.js" defer></script>
+  <script src="../../static/js/pages/signup.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
@@ -32,7 +35,58 @@
   </div>
 </header>
   <main id="main-content" tabindex="-1">
-<section class="page-placeholder container"><p class="eyebrow">E:UM</p><h1>회원가입</h1><p class="muted">이 페이지는 준비 중이에요.</p><a class="button" href="../home/index.html">홈으로 돌아가기</a></section>
+    <section class="login-page signup-page" aria-labelledby="signup-title">
+      <div class="login-heading">
+        <nav class="login-breadcrumb" aria-label="현재 위치">
+          <a href="../home/index.html">홈</a>
+          <img src="../../static/icons/login-chevron-right.svg" alt="" width="14" height="14">
+          <span aria-current="page">회원가입</span>
+        </nav>
+        <h1 id="signup-title">회원가입</h1>
+        <p>계정 정보를 입력한 뒤 바로 회원가입을 완료할 수 있어요.</p>
+      </div>
+      <form class="signup-form login-content" novalidate aria-label="회원가입">
+        <section class="login-card signup-card" aria-labelledby="account-title">
+          <div class="login-card-intro">
+            <p class="login-kicker">01</p>
+            <h2 id="account-title">계정 정보</h2>
+            <p>로그인에 사용할 정보를 입력해주세요. * 표시는 필수 입력 항목입니다.</p>
+          </div>
+          <div class="signup-fields">
+            <div class="signup-id-group">
+              <div class="signup-id-row">
+                <div class="login-field">
+                  <label for="signup-id">아이디 <span aria-hidden="true">*</span></label>
+                  <input id="signup-id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디를 입력해주세요." required aria-describedby="signup-id-hint signup-id-feedback">
+                </div>
+                <button class="signup-secondary" type="button" id="check-id">중복 확인</button>
+              </div>
+              <p class="signup-feedback" id="signup-id-feedback" aria-live="polite" hidden></p>
+            </div>
+            <div class="login-field">
+              <label for="signup-password">비밀번호 <span aria-hidden="true">*</span></label>
+              <div class="login-password">
+                <input id="signup-password" type="password" autocomplete="new-password" placeholder="비밀번호를 입력해주세요." required aria-describedby="signup-password-hint signup-password-feedback">
+                <button class="password-toggle" type="button" aria-label="비밀번호 표시" aria-pressed="false" aria-controls="signup-password"><img src="../../static/icons/login-eye-off.svg" alt="" width="20" height="20"></button>
+              </div>
+              <p class="signup-feedback" id="signup-password-feedback" aria-live="polite" hidden></p>
+            </div>
+            <div class="login-field">
+              <label for="signup-confirm">비밀번호 확인 <span aria-hidden="true">*</span></label>
+              <div class="login-password">
+                <input id="signup-confirm" type="password" autocomplete="new-password" placeholder="비밀번호를 다시 입력해주세요." required aria-describedby="signup-confirm-feedback">
+                <button class="password-toggle" type="button" aria-label="비밀번호 확인 표시" aria-pressed="false" aria-controls="signup-confirm"><img src="../../static/icons/login-eye-off.svg" alt="" width="20" height="20"></button>
+              </div>
+              <p class="signup-feedback" id="signup-confirm-feedback" aria-live="polite" hidden></p>
+            </div>
+          </div>
+        </section>
+        <div class="signup-actions">
+          <button class="button login-submit" type="submit">가입 완료하기</button>
+          <p>이미 계정이 있으신가요? <a href="login.html">로그인</a></p>
+        </div>
+      </form>
+    </section>
 </main>
 <footer class="site-footer">
   <div class="container footer-inner">

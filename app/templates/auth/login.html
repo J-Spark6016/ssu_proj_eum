@@ -51,7 +51,7 @@
             <h2>계정 로그인</h2>
             <p>가입한 아이디와 비밀번호를 입력해주세요.</p>
           </div>
-          <form class="login-form" aria-label="계정 로그인" aria-describedby="login-preview-note">
+          <form class="login-form" aria-label="계정 로그인">
             <div class="login-field">
               <label for="login-id">아이디 <span aria-hidden="true">*</span></label>
               <input id="login-id" type="text" autocomplete="username" placeholder="아이디를 입력해주세요." required>
@@ -64,7 +64,6 @@
                   <img src="../../static/icons/login-eye-off.svg" alt="" width="20" height="20">
                 </button>
               </div>
-              <!-- 실제 오류 처리 연동 시 hidden을 해제 -->
               <p class="login-error" id="login-error-example" role="alert" hidden>아이디 또는 비밀번호를 확인해주세요.</p>
             </div>
             <label class="login-remember">
@@ -77,7 +76,6 @@
               <div><a href="../auth/find-id.html">아이디 찾기</a><span aria-hidden="true">·</span><a href="../auth/reset-password.html">비밀번호 찾기</a></div>
               <a class="login-signup" href="../auth/signup.html">회원가입</a>
             </div>
-            <p class="login-preview-note" id="login-preview-note" role="status" hidden>화면 미리보기입니다. 실제 로그인과 아이디 저장은 지원하지 않습니다.</p>
           </form>
         </div>
       </div>

@@ -1,3 +1,67 @@
-.home-intro { padding-block: 80px; background: var(--color-soft); }
-.home-intro .container { display: flex; flex-direction: column; gap: 22px; }
+.home-intro { padding-block: 64px; background: var(--color-soft); }
+.home-intro-inner { display: flex; flex-direction: column; gap: 22px; }
+.home-intro h1 { font-size: clamp(32px, 3.44vw, 52px); font-weight: 700; line-height: 1.45; word-break: keep-all; }
+.home-description { color: var(--color-muted); font-size: 19px; word-break: keep-all; }
+.home-search { display: flex; align-items: center; gap: 24px; padding: 12px; border-radius: 18px; background: var(--color-surface); }
+.home-search input { flex: 1; min-width: 0; padding: 12px; border: 0; background: transparent; color: var(--color-ink); font-size: 18px; line-height: 1.45; }
+.home-search input:focus { outline: none; border: 0; box-shadow: none; }
+.home-search input::placeholder { color: var(--color-muted); opacity: 1; }
+.home-search input::-webkit-search-cancel-button { display: none; }
+.home-search .button { flex: none; }
+.home-explore .button, .home-search .button { gap: 8px; cursor: default; white-space: nowrap; }
+.home-explore .button:hover, .home-search .button:hover { filter: none; }
+.home-keywords { display: flex; align-items: baseline; flex-wrap: wrap; gap: 24px; font-size: 15px; font-weight: 500; }
+.home-keywords > p { color: var(--color-muted); }
+.home-keywords ul { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; padding: 0; list-style: none; color: var(--color-primary); }
+.home-explore { display: flex; flex-direction: column; gap: 24px; padding-block: 64px; }
+.home-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.home-section-heading h2 { font-size: 30px; font-weight: 700; word-break: keep-all; }
+.home-section-heading > p { flex: none; color: var(--color-muted); font-size: 16px; font-weight: 500; }
+.home-map-panel { display: grid; grid-template-columns: 400px minmax(0, 1fr); overflow: hidden; border-radius: var(--radius-card); background: var(--color-surface); }
+.nearby-items { display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 640px; padding: 28px; }
+.nearby-items h3 { font-size: 22px; font-weight: 700; }
+.nearby-description { color: var(--color-muted); font-size: 14px; }
+.nearby-results { flex: 1; min-height: 0; overflow-y: auto; }
+.nearby-item-list { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.nearby-empty { display: none; padding-block: 24px; text-align: center; color: var(--color-muted); font-size: 14px; }
+.nearby-item-list:empty + .nearby-empty { display: block; }
+/* 초기 상태에는 카드가 없다. 추후 목록에 추가할 카드의 공통 스타일. */
+.found-item-card { display: flex; flex-direction: column; gap: 9px; padding: 18px 20px; border-radius: 16px; background: var(--color-bg); overflow-wrap: anywhere; }
+.found-item-category { color: var(--color-primary); font-size: 12px; font-weight: 600; }
+.found-item-title { margin: 0; color: var(--color-ink); font-size: 21px; font-weight: 700; }
+.found-item-location { color: var(--color-muted); font-size: 14px; font-weight: 500; }
+.found-item-date { color: var(--color-muted); font-size: 12px; }
+.home-map { position: relative; height: 640px; overflow: hidden; }
+.home-map-image { position: absolute; top: -1.02%; left: -3.31%; width: 106.62%; height: 101.02%; object-fit: cover; }
+.home-map-caption { position: absolute; top: 24px; left: 24px; padding: 16px; border-radius: 12px; background: var(--color-surface); font-size: 14px; font-weight: 600; }
+.home-journey { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 36px; border-radius: var(--radius-card); background: var(--color-ink); color: var(--color-surface); }
+.home-journey > div { display: flex; flex-direction: column; gap: 10px; }
+.home-journey h2 { font-size: 28px; font-weight: 700; word-break: keep-all; }
+.home-journey p { font-size: 16px; word-break: keep-all; }
+.home-journey .button { flex: none; }
+.home-register-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.home-register-card { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 32px; border-radius: 20px; background: var(--color-surface); }
+.home-register-card h2 { font-size: 24px; font-weight: 700; word-break: keep-all; }
+.home-register-card p { color: var(--color-muted); font-size: 16px; word-break: keep-all; }
+@media (max-width: 1100px) {
+  .home-map-panel { grid-template-columns: 320px minmax(0, 1fr); }
+  .home-journey h2 { font-size: 24px; }
+}
+@media (max-width: 760px) {
+  .home-intro, .home-explore { padding-block: 40px; }
+  .home-description { font-size: 16px; }
+  .home-search { flex-direction: column; align-items: stretch; gap: 12px; }
+  .home-search input { width: 100%; font-size: 16px; }
+  .home-section-heading { flex-direction: column; gap: 12px; }
+  .home-section-heading h2 { font-size: 25px; }
+  .home-section-heading > p { font-size: 14px; }
+  .home-map-panel { grid-template-columns: minmax(0, 1fr); }
+  .nearby-items { height: auto; max-height: 420px; padding: 24px; }
+  .nearby-results { flex: auto; }
+  .home-map { height: 400px; }
+  .home-map-caption { top: 16px; left: 16px; }
+  .home-journey { flex-direction: column; align-items: flex-start; padding: 28px; gap: 24px; }
+  .home-register-cards { grid-template-columns: minmax(0, 1fr); }
+  .home-register-card { padding: 28px; }
+}
 
