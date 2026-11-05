@@ -33,6 +33,8 @@
 .login-remember input:checked + .login-checkbox img { visibility: visible; }
 .login-remember input:focus-visible + .login-checkbox { outline: 3px solid var(--color-primary); outline-offset: 4px; }
 .login-submit { width: 100%; min-height: 52px; border: 1px solid #005bac; border-radius: 8px; padding: 12px 20px; }
+.login-submit:disabled { opacity: 0.6; cursor: progress; filter: none; }
+.login-field input[aria-invalid="true"] { border-color: #b5443c; }
 .login-help { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; color: var(--color-muted); font-size: 15px; line-height: 19px; }
 .login-help > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .login-signup { color: var(--color-primary); font-weight: 600; transition: color 150ms ease; }

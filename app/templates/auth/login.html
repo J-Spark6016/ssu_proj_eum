@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="../../static/css/components.css">
   <link rel="stylesheet" href="../../static/css/pages/login.css">
   <script src="../../static/js/common.js" defer></script>
+  <script src="../../static/js/api/auth.js" defer></script>
+  <script src="../../static/js/components/account-nav.js" defer></script>
   <script src="../../static/js/pages/login.js" defer></script>
 </head>
 <body>
@@ -51,23 +53,23 @@
             <h2>계정 로그인</h2>
             <p>가입한 아이디와 비밀번호를 입력해주세요.</p>
           </div>
-          <form class="login-form" aria-label="계정 로그인">
+          <form class="login-form" aria-label="계정 로그인" novalidate>
             <div class="login-field">
               <label for="login-id">아이디 <span aria-hidden="true">*</span></label>
-              <input id="login-id" type="text" autocomplete="username" placeholder="아이디를 입력해주세요." required>
+              <input id="login-id" name="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디를 입력해주세요." required aria-describedby="login-error">
             </div>
             <div class="login-field">
               <label for="login-password">비밀번호 <span aria-hidden="true">*</span></label>
               <div class="login-password">
-                <input id="login-password" type="password" autocomplete="current-password" placeholder="비밀번호를 입력해주세요." required>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="비밀번호를 입력해주세요." required aria-describedby="login-error">
                 <button class="password-toggle" type="button" aria-label="비밀번호 표시" aria-pressed="false" aria-controls="login-password">
                   <img src="../../static/icons/login-eye-off.svg" alt="" width="20" height="20">
                 </button>
               </div>
-              <p class="login-error" id="login-error-example" role="alert" hidden>아이디 또는 비밀번호를 확인해주세요.</p>
+              <p class="login-error" id="login-error" role="alert" hidden>아이디 또는 비밀번호를 확인해주세요.</p>
             </div>
             <label class="login-remember">
-              <input type="checkbox" id="login-remember" checked>
+              <input type="checkbox" id="login-remember" name="remember" checked>
               <span class="login-checkbox" aria-hidden="true"><img src="../../static/icons/login-check.svg" alt="" width="15" height="15"></span>
               <span>아이디 저장</span>
             </label>

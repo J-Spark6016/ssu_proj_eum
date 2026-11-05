@@ -1,0 +1,102 @@
+"""로그인 API 테스트. 실행: python -m pytest"""
+import pytest
+
+from app import create_app
+
+
+@pytest.fixture
+def client():
+    app = create_app({"TESTING": True, "SEED_TEST_USERS": True})
+    return app.test_client()
+
+
+def login(client, login_id, password):
+    return client.post("/api/auth/login", json={"loginId": login_id, "password": password})
+
+
+def test_login_success_sets_session(client):
+    res = login(client, "test1234", "test1234!")
+    assert res.status_code == 200
+    assert res.get_json()["user"] == {"id": 1, "loginId": "test1234", "nickname": "테스트"}
+    assert "password" not in str(res.get_json()).lower()
+
+    me = client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.get_json()["user"]["loginId"] == "test1234"
+
+
+def test_wrong_password(client):
+    res = login(client, "test1234", "wrong-pass1!")
+    assert res.status_code == 401
+    assert res.get_json()["code"] == "INVALID_CREDENTIALS"
+
+
+def test_unknown_user_gets_same_message(client):
+    wrong_pw = login(client, "test1234", "wrong-pass1!").get_json()
+    unknown = login(client, "nobody99", "whatever1!").get_json()
+    assert unknown == wrong_pw
+
+
+def test_missing_fields(client):
+    res = login(client, "", "")
+    assert res.status_code == 400
+    assert res.get_json()["code"] == "MISSING_FIELDS"
+
+
+def test_logout_clears_session(client):
+    login(client, "test1234", "test1234!")
+    client.post("/api/auth/logout")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_me_without_login(client):
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_pages_served_but_source_hidden(client):
+    assert client.get("/app/templates/auth/login.html").status_code == 200
+    assert client.get("/app/static/js/pages/login.js").status_code == 200
+    assert client.get("/app/__init__.py").status_code == 404
+    assert client.get("/app/routes/auth.py").status_code == 404
+
+
+# ── 회원가입 ──────────────────────────────────────────────────
+def signup(client, login_id, password):
+    return client.post("/api/auth/signup", json={"loginId": login_id, "password": password})
+
+
+def test_check_id(client):
+    assert client.get("/api/auth/check-id?loginId=newuser1").get_json() == {"available": True}
+    assert client.get("/api/auth/check-id?loginId=test1234").get_json() == {"available": False}
+
+
+def test_check_id_invalid_format(client):
+    res = client.get("/api/auth/check-id?loginId=AB")
+    assert res.status_code == 400
+    assert res.get_json()["code"] == "INVALID_LOGIN_ID"
+
+
+def test_signup_then_login(client):
+    res = signup(client, "newuser1", "newpass1!")
+    assert res.status_code == 201
+    assert res.get_json()["user"]["loginId"] == "newuser1"
+    assert login(client, "newuser1", "newpass1!").status_code == 200
+
+
+def test_signup_duplicate(client):
+    res = signup(client, "test1234", "another1!")
+    assert res.status_code == 409
+    assert res.get_json()["code"] == "DUPLICATE_LOGIN_ID"
+
+
+@pytest.mark.parametrize("password", ["short1!", "nospecial123", "nonumber!!", "has space1 !"])
+def test_signup_invalid_password(client, password):
+    res = signup(client, "newuser2", password)
+    assert res.status_code == 400
+    assert res.get_json()["code"] == "INVALID_PASSWORD"
+
+
+def test_signup_invalid_id(client):
+    res = signup(client, "UPPER123", "newpass1!")
+    assert res.status_code == 400
+    assert res.get_json()["code"] == "INVALID_LOGIN_ID"

@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="../../static/css/pages/login.css">
   <link rel="stylesheet" href="../../static/css/pages/signup.css">
   <script src="../../static/js/common.js" defer></script>
+  <script src="../../static/js/api/auth.js" defer></script>
+  <script src="../../static/js/components/account-nav.js" defer></script>
   <script src="../../static/js/pages/signup.js" defer></script>
 </head>
 <body>
@@ -82,6 +84,7 @@
           </div>
         </section>
         <div class="signup-actions">
+          <p class="signup-feedback" id="signup-form-error" role="alert" hidden></p>
           <button class="button login-submit" type="submit">가입 완료하기</button>
           <p>이미 계정이 있으신가요? <a href="login.html">로그인</a></p>
         </div>

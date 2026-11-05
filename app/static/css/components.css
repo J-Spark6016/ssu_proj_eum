@@ -9,6 +9,9 @@
 .account-nav { display: flex; align-items: center; gap: 24px; color: var(--color-muted); font-size: 15px; font-weight: 500; }
 .account-nav a[href$="signup.html"] { transition: color 150ms ease; }
 .account-nav a[href$="signup.html"]:hover { color: #065f57; }
+.account-user { color: var(--color-ink); font-weight: 600; white-space: nowrap; }
+.account-logout { cursor: pointer; }
+.account-logout:disabled { opacity: 0.6; cursor: progress; }
 .button { display: inline-flex; justify-content: center; align-items: center; padding: 14px 24px; background: var(--color-primary); color: var(--color-surface); border: 0; border-radius: var(--radius-button); font-size: 16px; font-weight: 600; line-height: 1.45; }
 .button:hover { filter: brightness(.9); }
 .footer-inner { min-height: 140px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
