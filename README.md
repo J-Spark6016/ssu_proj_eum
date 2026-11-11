@@ -18,7 +18,7 @@ python run.py                    # → http://127.0.0.1:5001
 
 ### Live Server로 실행 (화면만 확인)
 
-기존처럼 Live Server로 `index.html`을 열어도 됩니다. 이 경우 서버가 없으므로
+Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 경우 Flask 서버가 없으므로
 `static/js/api/auth.js`가 자동으로 **mock 모드**로 바뀌어 위 테스트 계정으로 로그인 화면을 확인할 수 있습니다.
 
 ## 로그인 구조
@@ -131,7 +131,6 @@ ssu_proj_eum/
 ├─ .env.example                 # 서버 환경변수 예시 (복사해서 .env로 사용)
 ├─ requirements.txt             # 파이썬 패키지 목록
 ├─ .gitignore                   # Git 공유 제외 규칙
-├─ index.html                   # 실제 홈 HTML로 이동하는 진입점
 ├─ main.py                      # Enzonic Deploy용 Flask 진입점
 ├─ run.py                       # Flask 개발 서버 실행 (python run.py)
 ├─ README.md                    # 실행 방법·파일 구조·작업 범위
