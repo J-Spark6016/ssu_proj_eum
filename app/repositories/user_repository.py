@@ -1,18 +1,4 @@
-"""사용자 저장소.
-
-지금은 MemoryUserRepository(서버 메모리에 보관, 재시작하면 초기화)를 씁니다.
-DB를 붙일 때는 UserRepository를 상속한 새 클래스를 만들어 같은 메서드를 구현하고,
-app/__init__.py에서 저장소만 바꾸면 됩니다. 서비스·라우트·화면 코드는 바꿀 필요가 없습니다.
-
-예상 테이블 구조 (DB 구현 시 참고):
-    CREATE TABLE users (
-        id            INTEGER PRIMARY KEY AUTO_INCREMENT,
-        login_id      VARCHAR(20)  NOT NULL UNIQUE,
-        password_hash VARCHAR(255) NOT NULL,
-        nickname      VARCHAR(30)  NOT NULL,
-        created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-"""
+"""사용자 모델, 저장소 인터페이스 및 로컬 개발용 메모리 저장소."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

@@ -12,8 +12,8 @@ cp .env.example .env             # 처음 한 번
 python run.py                    # → http://127.0.0.1:5001
 ```
 
-- 테스트 계정: `test1234` / `test1234!`, `eum2026` / `eum2026!!`
-- 아직 DB가 없어서 사용자 정보는 서버 메모리에 저장됩니다. **서버를 재시작하면 초기화됩니다.**
+- 메모리 저장소의 테스트 계정은 `test1234` / `test1234!`, `eum2026` / `eum2026!!`입니다.
+- MySQL 접속 정보가 비어 있으면 메모리 저장소를 사용합니다. 이때는 서버를 재시작하면 가입 정보가 초기화됩니다.
 - 테스트 실행: `python -m pytest`
 
 ### Live Server로 실행 (화면만 확인)
@@ -38,8 +38,12 @@ login.js (화면) → static/js/api/auth.js (API 호출) → routes/auth.py (/ap
 
 `user` 형식: `{ "id": 1, "loginId": "test1234", "nickname": "테스트" }`
 
-**DB 연결 시**: `UserRepository`를 상속한 DB 저장소 클래스를 만들고 `app/__init__.py`의 `TODO(DB)` 한 줄만 바꾸면 됩니다.
-예상 테이블 구조는 `user_repository.py` 상단 주석에 있습니다.
+## MySQL 연결
+
+1. Enzonic Databases의 **Connect** 화면에서 호스트, 포트, DB 이름, 사용자명, 비밀번호를 확인합니다.
+2. 연결할 DB에 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 한 번 실행해 `users` 테이블을 생성합니다.
+3. 로컬 `.env` 또는 배포 환경의 환경변수에 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`를 설정하고 `SECRET_KEY`에 임의 문자열을 지정합니다. DB 연결에는 TLS와 서버 인증서 검증을 사용합니다. 별도 CA 인증서가 필요한 환경에서는 `DB_SSL_CA`에 PEM 파일 경로를 설정합니다.
+4. 앱을 실행하고 테스트 계정으로 가입합니다. 앱을 다시 실행한 뒤 같은 계정으로 로그인하면 DB 저장을 확인할 수 있습니다. 자동 생성되는 개발용 계정은 메모리 저장소에서만 제공됩니다.
 
 ## 편집할 파일
 ## 현재 파일·폴더 구조
@@ -58,7 +62,8 @@ ssu_proj_eum/
 │  │  ├─ journey.py               # 이동 동선 라우트 설명
 │  │  └─ pages.py                 # 계정·안내 라우트 설명
 │  ├─ repositories/
-│  │  └─ user_repository.py       # 사용자 저장소 (현재 메모리, 나중에 DB)
+│  │  ├─ user_repository.py       # 사용자 저장소 인터페이스와 메모리 구현
+│  │  └─ mysql_user_repository.py # MySQL 사용자 저장소
 │  ├─ services/
 │  │  ├─ __init__.py              # 서비스 패키지 설명
 │  │  └─ auth_service.py          # 로그인·비밀번호 확인 로직
@@ -117,7 +122,8 @@ ssu_proj_eum/
 │        ├─ login-eye-off.svg   # 비밀번호 숨김 아이콘
 │        └─ login-info.svg      # 안내 아이콘
 ├─ scripts/
-│  └─ build_preview.py          # [메모] 이전 HTML 생성 스크립트 자리
+│  ├─ build_preview.py          # [메모] 이전 HTML 생성 스크립트 자리
+│  └─ mysql_schema.sql          # MySQL 초기 스키마
 ├─ tests/
 │  └─ test_auth.py              # 로그인 API 테스트
 ├─ .env.example                 # 서버 환경변수 예시 (복사해서 .env로 사용)

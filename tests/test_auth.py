@@ -6,7 +6,14 @@ from app import create_app
 
 @pytest.fixture
 def client():
-    app = create_app({"TESTING": True, "SEED_TEST_USERS": True})
+    app = create_app({
+        "TESTING": True,
+        "SEED_TEST_USERS": True,
+        "DB_HOST": "",
+        "DB_NAME": "",
+        "DB_USER": "",
+        "DB_PASSWORD": "",
+    })
     return app.test_client()
 
 

@@ -38,6 +38,12 @@ def create_app(config: dict | None = None) -> Flask:
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret-key"),
         SEED_TEST_USERS=os.environ.get("SEED_TEST_USERS", "1") == "1",
+        DB_HOST=os.environ.get("DB_HOST", ""),
+        DB_PORT=os.environ.get("DB_PORT", "3306"),
+        DB_NAME=os.environ.get("DB_NAME", ""),
+        DB_USER=os.environ.get("DB_USER", ""),
+        DB_PASSWORD=os.environ.get("DB_PASSWORD", ""),
+        DB_SSL_CA=os.environ.get("DB_SSL_CA", ""),
         SESSION_COOKIE_HTTPONLY=True,   # JS에서 세션 쿠키를 읽지 못하게
         SESSION_COOKIE_SAMESITE="Lax",  # 다른 사이트에서 보낸 요청에는 쿠키를 붙이지 않게
         JSON_AS_ASCII=False,
@@ -45,12 +51,28 @@ def create_app(config: dict | None = None) -> Flask:
     if config:
         app.config.update(config)
 
-    # ── 저장소 선택 ─────────────────────────────────────────────
-    # TODO(DB): DB를 붙이면 이 한 줄만 DB 저장소로 바꿉니다.
-    #   예) user_repository = SqlUserRepository(app.config["DATABASE_URL"])
-    user_repository = MemoryUserRepository()
-    if app.config["SEED_TEST_USERS"]:
-        user_repository.seed_test_users()
+    db_fields = ("DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD")
+    if any(app.config[field] for field in db_fields):
+        missing = [field for field in db_fields if not app.config[field]]
+        if missing:
+            raise ValueError(f"MySQL 설정에 필요한 환경변수가 비어 있습니다. {', '.join(missing)}")
+        if not app.secret_key or app.secret_key in ("change-me", "dev-only-secret-key"):
+            raise ValueError("MySQL 사용 시 SECRET_KEY에 임의 문자열을 설정해야 합니다.")
+
+        from .repositories.mysql_user_repository import MySQLUserRepository
+
+        user_repository = MySQLUserRepository(
+            host=app.config["DB_HOST"],
+            port=int(app.config["DB_PORT"]),
+            database=app.config["DB_NAME"],
+            user=app.config["DB_USER"],
+            password=app.config["DB_PASSWORD"],
+            ssl_ca=app.config["DB_SSL_CA"] or None,
+        )
+    else:
+        user_repository = MemoryUserRepository()
+        if app.config["SEED_TEST_USERS"]:
+            user_repository.seed_test_users()
 
     app.extensions["auth_service"] = AuthService(user_repository)
 
