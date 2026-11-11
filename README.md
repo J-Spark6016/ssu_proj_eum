@@ -45,6 +45,8 @@ login.js (화면) → static/js/api/auth.js (API 호출) → routes/auth.py (/ap
 3. 로컬 `.env` 또는 배포 환경의 환경변수에 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`를 설정하고 `SECRET_KEY`에 임의 문자열을 지정합니다. DB 연결에는 TLS와 서버 인증서 검증을 사용합니다. 별도 CA 인증서가 필요한 환경에서는 `DB_SSL_CA`에 PEM 파일 경로를 설정합니다.
 4. 앱을 실행하고 테스트 계정으로 가입합니다. 앱을 다시 실행한 뒤 같은 계정으로 로그인하면 DB 저장을 확인할 수 있습니다. 자동 생성되는 개발용 계정은 메모리 저장소에서만 제공됩니다.
 
+Enzonic Deploy는 루트의 `main.py`를 실행 진입점으로 사용합니다. 절전 상태인 MySQL에 연결할 때는 기본 25초까지 기다립니다. `DB_CONNECT_TIMEOUT`으로 조정할 수 있으며, 시간이 초과되면 인증 API에서 재시도 안내를 반환합니다.
+
 ## 편집할 파일
 ## 현재 파일·폴더 구조
 
@@ -130,6 +132,7 @@ ssu_proj_eum/
 ├─ requirements.txt             # 파이썬 패키지 목록
 ├─ .gitignore                   # Git 공유 제외 규칙
 ├─ index.html                   # 실제 홈 HTML로 이동하는 진입점
+├─ main.py                      # Enzonic Deploy용 Flask 진입점
 ├─ run.py                       # Flask 개발 서버 실행 (python run.py)
 ├─ README.md                    # 실행 방법·파일 구조·작업 범위
 └─ PROJECT_CONTEXT.md           # 개인 작업 지침과 맥락 (로컬 전용)

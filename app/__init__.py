@@ -32,14 +32,18 @@ def _load_dotenv(path: Path) -> None:
 
 
 def create_app(config: dict | None = None) -> Flask:
+    return configure_app(Flask(__name__, static_folder=None), config)
+
+
+def configure_app(app: Flask, config: dict | None = None) -> Flask:
     _load_dotenv(APP_DIR.parent / ".env")
 
-    app = Flask(__name__, static_folder=None)
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret-key"),
         SEED_TEST_USERS=os.environ.get("SEED_TEST_USERS", "1") == "1",
         DB_HOST=os.environ.get("DB_HOST", ""),
         DB_PORT=os.environ.get("DB_PORT", "3306"),
+        DB_CONNECT_TIMEOUT=os.environ.get("DB_CONNECT_TIMEOUT", "25"),
         DB_NAME=os.environ.get("DB_NAME", ""),
         DB_USER=os.environ.get("DB_USER", ""),
         DB_PASSWORD=os.environ.get("DB_PASSWORD", ""),
@@ -68,6 +72,7 @@ def create_app(config: dict | None = None) -> Flask:
             database=app.config["DB_NAME"],
             user=app.config["DB_USER"],
             password=app.config["DB_PASSWORD"],
+            connection_timeout=int(app.config["DB_CONNECT_TIMEOUT"]),
             ssl_ca=app.config["DB_SSL_CA"] or None,
         )
     else:

@@ -26,6 +26,10 @@ class DuplicateLoginIdError(Exception):
     """이미 존재하는 아이디로 create()를 호출했을 때. DB 구현에서는 UNIQUE 제약 위반을 이 예외로 바꿔 올립니다."""
 
 
+class UserRepositoryTimeoutError(Exception):
+    """사용자 저장소의 연결 또는 요청이 제한 시간 안에 완료되지 않았습니다."""
+
+
 class UserRepository(ABC):
     @abstractmethod
     def find_by_id(self, user_id: int) -> User | None: ...

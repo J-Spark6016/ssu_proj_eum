@@ -1,5 +1,6 @@
 """로그인 API 테스트. 실행: python -m pytest"""
 import pytest
+from mysql.connector.errors import ConnectionTimeoutError
 
 from app import create_app
 
@@ -48,6 +49,26 @@ def test_missing_fields(client):
     res = login(client, "", "")
     assert res.status_code == 400
     assert res.get_json()["code"] == "MISSING_FIELDS"
+
+
+def test_login_reports_mysql_timeout(monkeypatch):
+    def time_out(**settings):
+        assert settings["connection_timeout"] == 25
+        raise ConnectionTimeoutError("test timeout")
+
+    monkeypatch.setattr("mysql.connector.connect", time_out)
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "test-session-secret",
+        "DB_HOST": "mysql.example.test",
+        "DB_NAME": "main",
+        "DB_USER": "test",
+        "DB_PASSWORD": "test",
+        "DB_CONNECT_TIMEOUT": "25",
+    })
+    response = login(app.test_client(), "test1234", "test1234!")
+    assert response.status_code == 503
+    assert response.get_json()["code"] == "DB_TIMEOUT"
 
 
 def test_logout_clears_session(client):

@@ -1,11 +1,13 @@
 """MySQL의 users 테이블에 사용자 정보를 저장합니다."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import mysql.connector
 from mysql.connector.errorcode import ER_DUP_ENTRY
-from mysql.connector.errors import IntegrityError
+from mysql.connector.errors import ConnectionTimeoutError, IntegrityError, ReadTimeoutError, WriteTimeoutError
 
-from .user_repository import DuplicateLoginIdError, User, UserRepository
+from .user_repository import DuplicateLoginIdError, User, UserRepository, UserRepositoryTimeoutError
 
 _SELECT_USER = "SELECT id, login_id, password_hash, nickname, created_at FROM users"
 
@@ -19,8 +21,11 @@ class MySQLUserRepository(UserRepository):
         database: str,
         user: str,
         password: str,
+        connection_timeout: int = 25,
         ssl_ca: str | None = None,
     ) -> None:
+        if connection_timeout < 1:
+            raise ValueError("DB_CONNECT_TIMEOUT은 1초 이상이어야 합니다.")
         self._settings = {
             "host": host,
             "port": port,
@@ -30,7 +35,7 @@ class MySQLUserRepository(UserRepository):
             "use_pure": True,
             "ssl_verify_cert": True,
             "ssl_verify_identity": True,
-            "connection_timeout": 15,
+            "connection_timeout": connection_timeout,
             "read_timeout": 15,
             "write_timeout": 15,
             "allow_local_infile": False,
@@ -41,8 +46,16 @@ class MySQLUserRepository(UserRepository):
     def _connect(self):
         return mysql.connector.connect(**self._settings)
 
+    @contextmanager
+    def _connection(self):
+        try:
+            with self._connect() as connection:
+                yield connection
+        except (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError) as error:
+            raise UserRepositoryTimeoutError() from error
+
     def _find(self, query: str, value: str | int) -> User | None:
-        with self._connect() as connection, connection.cursor(dictionary=True) as cursor:
+        with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
             cursor.execute(query, (value,))
             row = cursor.fetchone()
             return User(**row) if row else None
@@ -54,7 +67,7 @@ class MySQLUserRepository(UserRepository):
         return self._find(f"{_SELECT_USER} WHERE login_id = %s", login_id)
 
     def create(self, login_id: str, password_hash: str, nickname: str) -> User:
-        with self._connect() as connection, connection.cursor(dictionary=True) as cursor:
+        with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
             try:
                 cursor.execute(
                     "INSERT INTO users (login_id, password_hash, nickname) VALUES (%s, %s, %s)",

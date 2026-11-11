@@ -6,6 +6,7 @@
 """
 from flask import Blueprint, current_app, jsonify, request, session
 
+from ..repositories.user_repository import UserRepositoryTimeoutError
 from ..services.auth_service import AuthError, AuthService
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -68,6 +69,12 @@ _STATUS_BY_CODE = {"DUPLICATE_LOGIN_ID": 409}
 @bp.errorhandler(AuthError)
 def handle_auth_error(error: AuthError):
     return _error(_STATUS_BY_CODE.get(error.code, 400), error.code, error.message)
+
+
+@bp.errorhandler(UserRepositoryTimeoutError)
+def handle_db_timeout(_error_detail: UserRepositoryTimeoutError):
+    current_app.logger.warning("User database timed out in %s", request.endpoint)
+    return _error(503, "DB_TIMEOUT", "데이터베이스 응답이 늦어지고 있어요. 잠시 후 다시 시도해주세요.")
 
 
 @bp.get("/check-id")
