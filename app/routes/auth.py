@@ -19,11 +19,18 @@ def _error(status: int, code: str, message: str):
     return jsonify(code=code, message=message), status
 
 
+def _credentials() -> tuple[str, str]:
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return "", ""
+    login_id = data.get("loginId")
+    password = data.get("password")
+    return login_id.strip() if isinstance(login_id, str) else "", password if isinstance(password, str) else ""
+
+
 @bp.post("/login")
 def login():
-    data = request.get_json(silent=True) or {}
-    login_id = str(data.get("loginId", "")).strip()
-    password = str(data.get("password", ""))
+    login_id, password = _credentials()
 
     if not login_id or not password:
         return _error(400, "MISSING_FIELDS", "아이디와 비밀번호를 입력해주세요.")
@@ -71,8 +78,6 @@ def check_id():
 
 @bp.post("/signup")
 def signup():
-    data = request.get_json(silent=True) or {}
-    login_id = str(data.get("loginId", "")).strip()
-    password = str(data.get("password", ""))
+    login_id, password = _credentials()
     user = _service().register(login_id, password)
     return jsonify(user=user.to_public_dict()), 201

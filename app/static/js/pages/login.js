@@ -65,7 +65,15 @@ if (joinedId) {
 // ── 로그인 후 이동할 주소: ?next=/app/templates/... (같은 사이트 주소만 허용) ──
 function nextUrl() {
   const next = new URLSearchParams(location.search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : HOME_URL;
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return HOME_URL;
+
+  try {
+    const url = new URL(next, location.origin);
+    if (url.origin === location.origin) return url.href;
+  } catch {
+    // 브라우저가 해석할 수 없는 주소는 홈으로 보냅니다.
+  }
+  return HOME_URL;
 }
 
 // ── 오류 표시 ─────────────────────────────────────────────────

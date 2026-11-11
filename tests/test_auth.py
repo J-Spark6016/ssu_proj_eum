@@ -65,6 +65,14 @@ def test_pages_served_but_source_hidden(client):
     assert client.get("/app/static/js/pages/login.js").status_code == 200
     assert client.get("/app/__init__.py").status_code == 404
     assert client.get("/app/routes/auth.py").status_code == 404
+    assert client.get("/app/templates/../routes/auth.py").status_code == 404
+    assert client.get("/app/static/%2e%2e/__init__.py").status_code == 404
+
+
+@pytest.mark.parametrize("endpoint", ["login", "signup"])
+def test_auth_rejects_json_arrays(client, endpoint):
+    response = client.post(f"/api/auth/{endpoint}", json=["unexpected"])
+    assert response.status_code == 400
 
 
 # ── 회원가입 ──────────────────────────────────────────────────

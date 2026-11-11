@@ -46,6 +46,7 @@ def create_app(config: dict | None = None) -> Flask:
         DB_SSL_CA=os.environ.get("DB_SSL_CA", ""),
         SESSION_COOKIE_HTTPONLY=True,   # JS에서 세션 쿠키를 읽지 못하게
         SESSION_COOKIE_SAMESITE="Lax",  # 다른 사이트에서 보낸 요청에는 쿠키를 붙이지 않게
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
         JSON_AS_ASCII=False,
     )
     if config:
@@ -83,10 +84,10 @@ def create_app(config: dict | None = None) -> Flask:
     def index():
         return redirect("/app/templates/home/index.html")
 
-    @app.get("/app/<path:filename>")
-    def public_file(filename: str):
-        if filename.split("/", 1)[0] not in PUBLIC_DIRS:
+    @app.get("/app/<directory>/<path:filename>")
+    def public_file(directory: str, filename: str):
+        if directory not in PUBLIC_DIRS:
             abort(404)
-        return send_from_directory(APP_DIR, filename)
+        return send_from_directory(APP_DIR / directory, filename)
 
     return app
