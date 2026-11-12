@@ -12,7 +12,7 @@
 .login-card-intro { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .login-kicker { color: var(--color-primary); font-size: 14px; font-weight: 600; line-height: 17px; }
 .login-card-intro h2 { font-size: 24px; font-weight: 600; line-height: 1.6; }
-.login-card-intro > p:last-child { color: var(--color-muted); font-size: 15px; line-height: 1.6; word-break: normal; overflow-wrap: anywhere; }
+.login-card-intro > p:last-child { color: var(--color-muted); font-size: 15px; line-height: 1.6; word-break: keep-all; overflow-wrap: break-word; }
 .login-form { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .login-field { display: flex; flex-direction: column; gap: 10px; }
 .login-field > label { color: #20242a; font-size: 16px; font-weight: 600; line-height: 19px; }
