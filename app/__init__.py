@@ -11,8 +11,11 @@ from pathlib import Path
 
 from flask import Flask, abort, redirect, send_from_directory
 
+from .repositories.found_item_repository import MemoryFoundItemRepository, SAMPLE_ITEMS
+from .repositories.route_repository import MemoryRouteRepository
 from .repositories.user_repository import MemoryUserRepository
 from .services.auth_service import AuthService
+from .services.route_service import RouteService
 
 APP_DIR = Path(__file__).resolve().parent
 # 브라우저에 공개할 폴더. 이 밖의 파일(.py, .env 등)은 내려주지 않습니다.
@@ -41,6 +44,9 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret-key"),
         SEED_TEST_USERS=os.environ.get("SEED_TEST_USERS", "1") == "1",
+        # 습득물 DB 구성이 정해지기 전까지 쓰는 가짜 습득물 (이동 경로 주변 매칭 확인용)
+        SEED_SAMPLE_ITEMS=os.environ.get("SEED_SAMPLE_ITEMS", "1") == "1",
+        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
         DB_HOST=os.environ.get("DB_HOST", ""),
         DB_PORT=os.environ.get("DB_PORT", "3306"),
         DB_CONNECT_TIMEOUT=os.environ.get("DB_CONNECT_TIMEOUT", "25"),
@@ -75,15 +81,28 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
             connection_timeout=int(app.config["DB_CONNECT_TIMEOUT"]),
             ssl_ca=app.config["DB_SSL_CA"] or None,
         )
+
+        from .repositories.mysql_route_repository import MySQLRouteRepository
+
+        route_repository = MySQLRouteRepository(user_repository.settings)
     else:
         user_repository = MemoryUserRepository()
+        route_repository = MemoryRouteRepository()
         if app.config["SEED_TEST_USERS"]:
             user_repository.seed_test_users()
 
     app.extensions["auth_service"] = AuthService(user_repository)
+    app.extensions["route_service"] = RouteService(route_repository)
+    app.extensions["found_item_repository"] = MemoryFoundItemRepository(
+        SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
+    )
 
     from .routes.auth import bp as auth_bp
+    from .routes.items import bp as items_bp
+    from .routes.journey import bp as journey_bp
     app.register_blueprint(auth_bp)
+    app.register_blueprint(items_bp)
+    app.register_blueprint(journey_bp)
 
     @app.get("/")
     def index():

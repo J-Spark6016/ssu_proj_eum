@@ -51,10 +51,36 @@ login.js (화면) → static/js/api/auth.js (API 호출) → routes/auth.py (/ap
 
 `user` 형식: `{ "id": 1, "loginId": "test1234", "nickname": "테스트" }`
 
+## 이동 경로 (구글 타임라인)
+
+홈 화면의 **내 이동 경로 불러오기**로 구글 지도 앱에서 내보낸 타임라인 JSON을 올리면, 선택한 기간의 경로를 지도에 그리고 경로 주변 습득물을 보여 줍니다.
+파일은 브라우저(`static/js/workers/timeline-parser.js`)에서만 분석하고, 사용자가 **경로 저장**을 눌렀을 때만 단순화한 좌표를 서버에 보냅니다.
+테스트용 가상 타임라인: `tests/sample-timeline.json`
+
+```text
+home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/journey.py (/api/routes/*)
+                      → services/route_service.py (검사·저장), services/match_service.py (주변 습득물)
+                      → repositories/route_repository.py (저장소), found_item_repository.py (습득물)
+```
+
+| API | 설명 | 로그인 |
+|---|---|---|
+| `GET /api/routes` | 내 경로 목록 | 필요 |
+| `POST /api/routes` `{name, rangeStart, rangeEnd, paths, activities, visits}` | 경로 저장 (최대 20개) | 필요 |
+| `GET /api/routes/<id>` | 경로 하나 | 필요 |
+| `DELETE /api/routes/<id>` | 경로 삭제 | 필요 |
+| `GET /api/routes/<id>/matches?radius=300` | 저장된 경로 주변 습득물 (반경 50~2000m) | 필요 |
+| `POST /api/routes/matches` `{radius, paths, activities, visits}` | 저장하지 않은 경로 주변 습득물 | 불필요 |
+
+- 주변 습득물 조건: 경로(선·방문 지점)에서 반경 이내이고, **사용자가 그 근처를 지나간 뒤에 습득된** 물건.
+- 습득물은 아직 **임시 샘플 데이터**입니다(`found_item_repository.py`의 `SAMPLE_ITEMS`, `.env`의 `SEED_SAMPLE_ITEMS=0`으로 끔).
+  `found_items` 테이블 구성이 정해지면 `FoundItemRepository`의 MySQL 구현을 추가해 `app/__init__.py`에서 교체합니다.
+- 지도는 Google Maps JavaScript API를 씁니다. 키는 `static/js/config.js`에 설정하고, Google Cloud Console에서 HTTP 리퍼러 제한을 겁니다.
+
 ## MySQL 연결
 
 1. Enzonic Databases의 **Connect** 화면에서 호스트, 포트, DB 이름, 사용자명, 비밀번호를 확인합니다.
-2. 연결할 DB에 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 한 번 실행해 `users` 테이블을 생성합니다.
+2. 연결할 DB에 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 한 번 실행해 `users`, `user_routes` 테이블을 생성합니다.
 3. 로컬 `.env` 또는 배포 환경의 환경변수에 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`를 설정하고 `SECRET_KEY`에 임의 문자열을 지정합니다. DB 연결에는 TLS와 서버 인증서 검증을 사용합니다. 별도 CA 인증서가 필요한 환경에서는 `DB_SSL_CA`에 PEM 파일 경로를 설정합니다.
 4. 앱을 실행하고 테스트 계정으로 가입합니다. 앱을 다시 실행한 뒤 같은 계정으로 로그인하면 DB 저장을 확인할 수 있습니다. 자동 생성되는 개발용 계정은 메모리 저장소에서만 제공됩니다.
 

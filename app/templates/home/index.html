@@ -12,6 +12,11 @@
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/config.js"></script>
+  <script src="../../static/js/api/routes.js" defer></script>
+  <script src="../../static/js/api/items.js" defer></script>
+  <script src="../../static/js/pages/home.js" defer></script>
+  <script src="../../static/js/pages/home-journey.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
@@ -73,6 +78,15 @@
     <section class="nearby-items" aria-labelledby="nearby-items-title">
       <h3 id="nearby-items-title">내 주변 습득물</h3>
       <p class="nearby-description">물건을 선택해 보관 장소를 확인하세요.</p>
+      <label class="nearby-filter" id="nearby-filter" hidden><span id="nearby-radius-label">반경</span>
+        <select id="nearby-radius">
+          <option value="100">100m</option>
+          <option value="300" selected>300m</option>
+          <option value="500">500m</option>
+          <option value="1000">1km</option>
+          <option value="2000">2km</option>
+        </select>
+      </label>
       <div class="nearby-results" aria-live="polite">
         <!-- 추후 습득물 카드의 li를 이 목록에 추가한다. 비어 있으면 안내 문구가 표시된다.
           카드 구조: li.found-item-card 안에
@@ -84,9 +98,15 @@
         <p class="nearby-empty">주변 습득물이 없습니다.</p>
       </div>
     </section>
-    <!-- 지도 API 없이 디자인 원본 배경만 표시.. 습득물이 없으므로 예시 핀은 표시하지 않는다. -->
-    <div class="home-map" role="img" aria-label="서울 동작구 주변 지도. 주변 습득물이 없습니다.">
-      <img class="home-map-image" src="../../static/images/home-map.png" alt="">
+    <!-- Google 지도. 키는 static/js/config.js에 설정하며, 키가 없으면 기본 임베드 지도를 보여준다. 습득물 핀은 추후 window.eumHomeMap에 추가한다. -->
+    <div class="home-map" role="region" aria-label="서울 동작구 주변 지도">
+      <div class="home-map-canvas" id="home-map-canvas"></div>
+      <div class="home-map-caption journey-caption" id="journey-caption" hidden>
+        <span id="journey-caption-text"></span>
+        <button type="button" id="journey-save">경로 저장</button>
+        <button type="button" id="journey-clear">경로 지우기</button>
+        <span class="journey-caption-note" id="journey-caption-note" role="status"></span>
+      </div>
     </div>
   </div>
   <section class="home-journey" aria-labelledby="journey-title">
@@ -94,7 +114,7 @@
       <h2 id="journey-title">지나온 길을 따라, 다시 찾아볼까요?</h2>
       <p>이동 경로를 불러오면 동선 주변의 분실물을 모아볼 수 있어요.</p>
     </div>
-    <button class="button" type="button">내 이동 경로 불러오기</button>
+    <button class="button" type="button" id="journey-open">내 이동 경로 불러오기</button>
   </section>
   <div class="home-register-cards">
     <section class="home-register-card" aria-labelledby="lost-title">
@@ -109,6 +129,34 @@
     </section>
   </div>
 </section>
+<dialog class="journey-dialog" id="journey-dialog" aria-labelledby="journey-dialog-title">
+  <form method="dialog" class="journey-dialog-head">
+    <h2 id="journey-dialog-title">내 이동 경로 불러오기</h2>
+    <button class="journey-close" type="submit" aria-label="닫기">×</button>
+  </form>
+  <div class="journey-dialog-body">
+    <ol class="journey-steps">
+      <li>휴대폰의 <strong>구글 지도 앱 → 설정 → 개인 콘텐츠 → 타임라인 데이터 내보내기</strong>로 파일을 저장해요.</li>
+      <li>파일(<code>location-history.json</code> 또는 <code>Timeline.json</code>)을 이 기기로 옮겨요.</li>
+      <li>아래에서 그 파일을 선택해 주세요.</li>
+    </ol>
+    <p class="journey-privacy">파일은 내 브라우저에서만 읽어요. 서버로 전송되지 않아요.</p>
+    <input class="journey-file" type="file" id="journey-file" accept=".json,application/json" aria-label="타임라인 파일 선택">
+    <p class="journey-status" id="journey-status" role="status" aria-live="polite"></p>
+    <div class="journey-range" id="journey-range" hidden>
+      <label>시작일 <input type="date" id="journey-start"></label>
+      <label>종료일 <input type="date" id="journey-end"></label>
+    </div>
+    <section class="journey-saved" id="journey-saved" aria-labelledby="journey-saved-title" hidden>
+      <h3 id="journey-saved-title">저장된 경로</h3>
+      <ul id="journey-saved-list"></ul>
+      <p class="journey-saved-note" id="journey-saved-note"></p>
+    </section>
+  </div>
+  <div class="journey-dialog-foot">
+    <button class="button" type="button" id="journey-show" disabled>경로 보기</button>
+  </div>
+</dialog>
 </main>
 <footer class="site-footer">
   <div class="container footer-inner">

@@ -43,6 +43,11 @@ class MySQLUserRepository(UserRepository):
         if ssl_ca:
             self._settings["ssl_ca"] = ssl_ca
 
+    @property
+    def settings(self) -> dict:
+        """다른 MySQL 저장소가 같은 접속 설정을 쓰도록 복사본을 내줍니다."""
+        return dict(self._settings)
+
     def _connect(self):
         return mysql.connector.connect(**self._settings)
 

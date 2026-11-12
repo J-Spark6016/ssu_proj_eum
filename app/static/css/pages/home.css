@@ -32,7 +32,7 @@
 .found-item-location { color: var(--color-muted); font-size: 14px; font-weight: 500; }
 .found-item-date { color: var(--color-muted); font-size: 12px; }
 .home-map { position: relative; height: 640px; overflow: hidden; }
-.home-map-image { position: absolute; top: -1.02%; left: -3.31%; width: 106.62%; height: 101.02%; object-fit: cover; }
+.home-map-canvas, .home-map-canvas iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .home-map-caption { position: absolute; top: 24px; left: 24px; padding: 16px; border-radius: 12px; background: var(--color-surface); font-size: 14px; font-weight: 600; }
 .home-journey { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 36px; border-radius: var(--radius-card); background: var(--color-ink); color: var(--color-surface); }
 .home-journey > div { display: flex; flex-direction: column; gap: 10px; }
@@ -65,3 +65,50 @@
   .home-register-card { padding: 28px; }
 }
 
+
+/* 이동 경로 불러오기 */
+.journey-caption, .journey-range, .journey-dialog [hidden] { display: none !important; }
+.journey-caption:not([hidden]) { display: flex !important; align-items: center; gap: 12px; z-index: 1; max-width: calc(100% - 48px); }
+.journey-caption button { flex: none; padding: 0; border: 0; background: none; color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.journey-dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 20px; background: var(--color-surface); color: var(--color-ink); }
+.journey-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.journey-dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 28px 0; }
+.journey-dialog-head h2 { font-size: 22px; font-weight: 700; }
+.journey-close { border: 0; background: none; color: var(--color-muted); font-size: 28px; line-height: 1; cursor: pointer; }
+.journey-dialog-body { display: flex; flex-direction: column; gap: 16px; padding: 20px 28px; }
+.journey-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; word-break: keep-all; }
+.journey-privacy { padding: 12px 14px; border-radius: 12px; background: var(--color-soft); color: var(--color-muted); font-size: 14px; }
+.journey-file { font-size: 15px; }
+.journey-status { min-height: 1.4em; color: var(--color-muted); font-size: 14px; }
+.journey-status.is-error { color: #d93025; }
+.journey-range { display: flex !important; gap: 16px; flex-wrap: wrap; }
+.journey-range[hidden] { display: none !important; }
+.journey-range label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.journey-range input { padding: 8px 10px; font: inherit; }
+.journey-dialog-foot { display: flex; justify-content: flex-end; padding: 0 28px 24px; }
+.journey-dialog-foot .button:disabled { opacity: 0.4; cursor: not-allowed; }
+.journey-dialog .button { cursor: pointer; }
+
+/* 경로 저장·주변 습득물 */
+.journey-caption:not([hidden]) { flex-wrap: wrap; }
+.journey-caption button:disabled { color: var(--color-muted); cursor: default; }
+.journey-caption-note { flex-basis: 100%; color: var(--color-muted); font-size: 13px; font-weight: 500; }
+.journey-caption-note:empty { display: none; }
+.journey-caption-note a { color: var(--color-primary); }
+.nearby-filter { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.nearby-filter[hidden] { display: none; }
+.nearby-filter select { padding: 6px 8px; font: inherit; }
+.nearby-item-list .found-item-card { cursor: pointer; }
+.nearby-item-list .found-item-card.is-selected { outline: 2px solid var(--color-primary); }
+.nearby-item-list .found-item-card:focus-visible { outline: 2px solid var(--color-primary); }
+.journey-saved { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--color-soft); }
+.journey-saved[hidden] { display: none; }
+.journey-saved h3 { font-size: 16px; font-weight: 700; }
+.journey-saved ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 200px; overflow-y: auto; }
+.journey-saved li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--color-soft); }
+.journey-saved-info { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; font-weight: 600; }
+.journey-saved-info small { color: var(--color-muted); font-size: 12px; font-weight: 500; }
+.journey-saved li button { flex: none; padding: 4px 8px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--color-primary); cursor: pointer; }
+.journey-saved li button.is-danger { color: #d93025; }
+.journey-saved-note { color: var(--color-muted); font-size: 14px; }
+.journey-saved-note a { color: var(--color-primary); }
