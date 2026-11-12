@@ -12,7 +12,7 @@
 .filter-secondary { display: grid; grid-template-columns: minmax(0, 674fr) minmax(0, 496fr) auto; gap: 24px; align-items: start; }
 .filter-secondary > .button { margin-top: 31px; }
 .filter-fields label { display: block; min-width: 0; }
-.filter-primary select:has(option:checked[value=""]) { color: var(--color-muted); }
+.filter-fields select:has(option:checked[value=""]) { color: var(--color-muted); }
 .filter-fields label, .filter-fields legend { color: var(--color-ink); font-weight: 600; }
 .filter-fields select, .dates label { width: 100%; min-width: 0; height: 48px; margin-top: 8px; padding: 0 20px; border: 1px solid var(--color-line); border-radius: 12px; background: white; color: var(--color-ink); font-weight: 400; font-size: 18px; }
 .filter-fields select { padding-right: 44px; appearance: none; background: white url('../../icons/list-filter-chevron.svg') no-repeat right 18px center; }
@@ -20,6 +20,7 @@
 .filter-fields fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .dates { display: flex; align-items: center; gap: 12px; }
 .dates label { position: relative; display: flex; align-items: center; background: white url('../../icons/list-date-calendar.svg') no-repeat right 16px center; }
+.dates label > span { color: var(--color-muted); }
 .dates input { position: absolute; inset: 0; width: 100%; border: 0; padding-inline: 12px; border-radius: inherit; opacity: 0; }
 .dates input:focus, .dates input:valid { opacity: 1; background: white; color: var(--color-ink); }
 .dates input::-webkit-calendar-picker-indicator { background: url('../../icons/list-date-calendar.svg') center / 20px 20px no-repeat; width: 20px; height: 20px; padding: 0; cursor: pointer; }
