@@ -21,6 +21,19 @@ python run.py                    # → http://127.0.0.1:5001
 Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 경우 Flask 서버가 없으므로
 `static/js/api/auth.js`가 자동으로 **mock 모드**로 바뀌어 위 테스트 계정으로 로그인 화면을 확인할 수 있습니다.
 
+## 습득물 등록 화면 확인
+
+`python run.py`로 Flask를 실행한 뒤 아래 경로를 엽니다.
+
+| 화면 | 로컬 | 배포 반영 후 |
+|---|---|---|
+| 습득물 등록 | [등록](http://127.0.0.1:5001/app/templates/items/register.html) | [등록](https://ssu-proj-eum.enzonic.dev/app/templates/items/register.html) |
+| 습득물 등록 완료 | [완료](http://127.0.0.1:5001/app/templates/items/register-complete.html) | [완료](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-complete.html) |
+| 분실물 등록 | [등록](http://127.0.0.1:5001/app/templates/items/register-lost.html) | [등록](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost.html) |
+| 분실물 등록 완료 | [완료](http://127.0.0.1:5001/app/templates/items/register-lost-complete.html) | [완료](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost-complete.html) |
+
+등록 버튼은 화면 확인용으로 완료 페이지를 엽니다. 입력값과 사진은 전송하거나 저장하지 않습니다.
+
 ## 로그인 구조
 
 ```text
@@ -69,7 +82,7 @@ ssu_proj_eum/
 │  ├─ services/
 │  │  ├─ __init__.py              # 서비스 패키지 설명
 │  │  └─ auth_service.py          # 로그인·비밀번호 확인 로직
-│  ├─ templates/                  # Live Server로 여는 독립 HTML 화면
+│  ├─ templates/                  # Flask에서 제공하는 독립 HTML 화면
 │  │  ├─ base.html                # [메모] 이전 공통 레이아웃 자리
 │  │  ├─ placeholder.html         # [메모] 준비 중 화면 작성 안내
 │  │  ├─ components/
@@ -86,7 +99,8 @@ ssu_proj_eum/
 │  │  │  └─ index.html            # 지도에서 찾기 준비 중 화면
 │  │  ├─ items/
 │  │  │  ├─ list.html             # 분실물 목록 준비 중 화면
-│  │  │  └─ register.html         # 분실·습득 등록 준비 중 화면
+│  │  │  ├─ register.html         # 습득물 등록 화면
+│  │  │  └─ register-complete.html # 습득물 등록 완료 화면
 │  │  ├─ journey/
 │  │  │  └─ index.html            # 이동 동선 탐색 준비 중 화면
 │  │  └─ info/

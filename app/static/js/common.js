@@ -1,5 +1,21 @@
 const toggle = document.querySelector(".menu-toggle");
 const menu = document.querySelector("#header-menu");
+const registerNav = document.querySelector(".register-nav");
+
+if (registerNav) {
+  document.addEventListener("click", (event) => {
+    if (!registerNav.contains(event.target)) {
+      registerNav.open = false;
+    }
+  });
+  registerNav.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && registerNav.open) {
+      event.stopPropagation();
+      registerNav.open = false;
+      registerNav.querySelector("summary").focus();
+    }
+  });
+}
 if (toggle && menu) {
   const mobile = window.matchMedia("(max-width: 760px)");
   const setOpen = (open) => {

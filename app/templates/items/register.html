@@ -3,14 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>분실·습득 등록 · E:UM</title>
+  <title>습득물 등록 · E:UM</title>
   <meta name="description" content="잃어버린 물건과 당신의 일상을 다시 잇습니다.">
   <link rel="stylesheet" href="../../static/css/tokens.css">
   <link rel="stylesheet" href="../../static/css/base.css">
   <link rel="stylesheet" href="../../static/css/components.css">
+  <link rel="stylesheet" href="../../static/css/pages/items-register.css">
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/pages/items-register.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
@@ -24,7 +26,13 @@
       <nav class="primary-nav" aria-label="주 메뉴">
         <a href="../map/index.html">지도에서 찾기</a>
         <a href="../items/list.html">분실물 목록</a>
-        <a href="../items/register.html" aria-current="page">분실·습득 등록</a>
+        <details class="register-nav">
+          <summary>분실·습득 등록</summary>
+          <div class="register-nav-links">
+            <a href="../items/register-lost.html">분실물 등록 <span>잃어버린 물건을 찾고 있어요</span></a>
+            <a href="../items/register.html" aria-current="page">습득물 등록 <span>발견한 물건의 주인을 찾고 있어요</span></a>
+          </div>
+        </details>
       </nav>
       <nav class="account-nav" aria-label="계정">
         <a href="../auth/signup.html">회원가입</a>
@@ -33,8 +41,190 @@
     </div>
   </div>
 </header>
-  <main id="main-content" tabindex="-1">
-<section class="page-placeholder container"><p class="eyebrow">E:UM</p><h1>분실·습득 등록</h1><p class="muted">이 페이지는 준비 중이에요.</p><a class="button" href="../home/index.html">홈으로 돌아가기</a></section>
+  <main id="main-content" class="register-page" tabindex="-1">
+  <div class="container">
+    <h1>습득물 등록</h1>
+    <p class="register-intro">발견한 물건의 정보를 남겨주세요. 주인이 다시 찾는 데 큰 도움이 됩니다.</p>
+    <div class="register-notes">
+      <p class="register-warning"><img src="../../static/icons/register-shield.svg" alt="" width="20" height="20"> 사진과 설명에 이름, 전화번호, 신분증 번호 등 개인정보가 드러나지 않도록 주의해 주세요.</p>
+      <p class="register-help"><span class="register-required">*</span> 표시는 필수 입력 항목입니다.</p>
+    </div>
+    <form id="found-item-form" autocomplete="off">
+    <section class="register-card">
+      <h2><span>01</span> 습득한 물건 정보</h2>
+      <p class="register-description">사진과 특징을 자세히 남겨주시면 주인이 물건을 알아보기 쉬워요.</p>
+      <div class="register-grid">
+      <div class="register-field register-wide">
+        <label for="photos">물건 사진</label>
+        <div class="register-photo-zone" id="photo-zone">
+          <input type="file" id="photos" name="photos" accept="image/jpeg,image/png" multiple aria-describedby="photo-help photo-error" hidden>
+          <button type="button" class="register-photo-add" id="photo-add"><img src="../../static/icons/register-camera.svg" alt="" width="30" height="30"> 사진 추가</button>
+          <div id="photo-help">
+            <strong>사진을 끌어다 놓거나 ‘사진 추가’를 눌러주세요.</strong>
+            <p class="register-help">JPG, PNG · 사진 1장당 최대 10MB · 최대 5장</p>
+            <p class="register-help">물건의 전체 모습과 특징이 잘 보이게 촬영해 주세요. 첫 번째 사진이 대표 사진으로 표시됩니다.</p>
+            <p class="register-photo-count" id="photo-count" aria-live="polite">0 / 5장</p>
+          </div>
+        </div>
+        <p class="register-error" id="photo-error" role="alert" hidden></p>
+        <ul class="register-previews" id="photo-previews" hidden></ul>
+      </div>
+      <div class="register-field">
+        <label for="item-name">물품명 <span class="register-required">*</span></label>
+        <input id="item-name" name="item-name" aria-describedby="item-name-error" type="text" placeholder="예: 검정색 가죽 지갑" required>
+
+        <p class="register-error" id="item-name-error" role="alert" hidden>물품명 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="category">분류 <span class="register-required">*</span></label>
+        <select id="category" name="category" aria-describedby="category-error" class="register-select-category" required>
+          <option value="" selected disabled>물건 종류를 선택해 주세요</option>
+          <option>지갑</option>
+          <option>휴대폰</option>
+          <option>이어폰</option>
+          <option>가방</option>
+          <option>우산</option>
+          <option>의류</option>
+          <option>기타</option>
+        </select>
+
+        <p class="register-error" id="category-error" role="alert" hidden>분류 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-wide">
+        <div class="register-field">
+        <label for="description">물건의 특징 <span class="register-required">*</span></label>
+        <div class="register-textarea">
+          <textarea id="description" name="description" aria-describedby="description-error" maxlength="1000" required placeholder="색상, 브랜드, 크기, 흠집 등 물건을 구별할 수 있는 특징을 적어주세요."></textarea>
+          <p id="description-count" class="register-help">0 / 1,000</p>
+        </div>
+        <p class="register-help">내용물이나 고유번호 일부는 공개하지 않고, 주인을 확인할 때 활용해 주세요.</p>
+        <p class="register-error" id="description-error" role="alert" hidden>물건의 특징 항목을 확인해 주세요.</p>
+      </div>
+      </div>
+      </div>
+    </section>
+    <section class="register-card">
+      <h2><span>02</span> 언제, 어디서 발견하셨나요?</h2>
+      <p class="register-description">발견한 장소와 현재 보관 장소가 다르면 각각 구분해서 입력해 주세요.</p>
+      <div class="register-grid">
+      <div class="register-field">
+        <label for="found-date">발견 일자 <span class="register-required">*</span></label>
+        <input id="found-date" name="found-date" aria-describedby="found-date-error" type="date" required>
+
+        <p class="register-error" id="found-date-error" role="alert" hidden>발견 일자 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="found-time">발견 시간</label>
+        <input id="found-time" name="found-time" aria-describedby="found-time-error" type="time">
+
+        <p class="register-error" id="found-time-error" role="alert" hidden>발견 시간 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="province">시·도 <span class="register-required">*</span></label>
+        <select id="province" name="province" aria-describedby="province-error" class="register-select-region" required>
+          <option value="" selected disabled>선택해 주세요</option>
+          <option>서울특별시</option>
+          <option>부산광역시</option>
+          <option>대구광역시</option>
+          <option>인천광역시</option>
+          <option>광주광역시</option>
+          <option>대전광역시</option>
+          <option>울산광역시</option>
+          <option>세종특별자치시</option>
+          <option>경기도</option>
+          <option>강원특별자치도</option>
+          <option>충청북도</option>
+          <option>충청남도</option>
+          <option>전북특별자치도</option>
+          <option>전라남도</option>
+          <option>경상북도</option>
+          <option>경상남도</option>
+          <option>제주특별자치도</option>
+        </select>
+
+        <p class="register-error" id="province-error" role="alert" hidden>시·도 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="district">시·군·구 <span class="register-required">*</span></label>
+        <input id="district" name="district" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
+
+        <p class="register-error" id="district-error" role="alert" hidden>시·군·구 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-wide">
+        <div class="register-field">
+        <label for="found-place">상세 장소</label>
+        <input id="found-place" name="found-place" aria-describedby="found-place-error" type="text" placeholder="예: 숭실대입구역 3번 출구 앞 벤치">
+
+        <p class="register-error" id="found-place-error" role="alert" hidden>상세 장소 항목을 확인해 주세요.</p>
+      </div>
+        <!-- 주소 검색 및 지도 연동 시 이 영역을 사용합니다. -->
+        <div id="found-location-integration" hidden></div>
+      </div>
+      <fieldset class="register-wide">
+        <legend>보관 주체 <span class="register-required">*</span></legend>
+        <div class="register-options">
+          <label><input type="radio" name="custody" value="self" checked> 직접 보관 중</label>
+          <label><input type="radio" name="custody" value="institution"> 기관에 맡겼어요</label>
+        </div>
+
+      </fieldset>
+      <div class="register-wide">
+        <div class="register-field">
+        <label for="storage-place">현재 보관 장소 <span class="register-required">*</span></label>
+        <input id="storage-place" name="storage-place" aria-describedby="storage-place-error" type="text" placeholder="예: 숭실대입구역 고객안전실 또는 동작구 상도동" required>
+        <p class="register-help">개인 보관 중이라면 동네까지만 적어주세요. 집 주소는 공개하지 마세요.</p>
+        <p class="register-error" id="storage-place-error" role="alert" hidden>현재 보관 장소 항목을 확인해 주세요.</p>
+      </div>
+      </div>
+      <p class="register-callout register-wide"><img src="../../static/icons/register-info.svg" alt="" width="20" height="20"> 귀중품이나 신분증은 가까운 경찰서 또는 해당 시설의 분실물 보관소에 맡기는 것을 권장합니다.</p>
+      </div>
+    </section>
+    <section class="register-card">
+      <h2><span>03</span> 주인과 어떻게 연락할까요?</h2>
+      <p class="register-description">연락처 공개 범위를 직접 선택할 수 있어요. 안전한 연락을 위해 비공개를 권장합니다.</p>
+      <div class="register-grid">
+      <div class="register-field">
+        <label for="contact-name">이름 <span class="register-required">*</span></label>
+        <input id="contact-name" name="contact-name" aria-describedby="contact-name-error" type="text" placeholder="이름 또는 닉네임을 입력해 주세요" required>
+
+        <p class="register-error" id="contact-name-error" role="alert" hidden>이름 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="contact-phone">휴대전화 번호 <span class="register-required">*</span></label>
+        <input id="contact-phone" name="contact-phone" aria-describedby="contact-phone-error" type="tel" placeholder="휴대전화 번호를 입력해 주세요" required>
+
+        <p class="register-error" id="contact-phone-error" role="alert" hidden>휴대전화 번호 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-wide"><div class="register-field">
+        <label for="contact-email">이메일</label>
+        <input id="contact-email" name="contact-email" aria-describedby="contact-email-error" type="email" placeholder="이메일을 입력해 주세요">
+
+        <p class="register-error" id="contact-email-error" role="alert" hidden>이메일 항목을 확인해 주세요.</p>
+      </div></div>
+      <fieldset class="register-wide">
+        <legend>연락처 공개 범위 <span class="register-required">*</span></legend>
+        <div class="register-options">
+          <label><input type="radio" name="visibility" value="private" checked> 비공개 (권장)</label>
+          <label><input type="radio" name="visibility" value="public"> 게시글에 공개</label>
+        </div>
+        <p class="register-help">비공개를 선택하면 전화번호는 게시글에 표시되지 않으며, 사이트 내 문의로 연락받습니다.</p>
+      </fieldset>
+      <div class="register-consent register-wide">
+        <label for="consent"><input id="consent" name="consent" type="checkbox" aria-describedby="consent-details consent-error" required> 개인정보 수집 및 이용에 동의합니다. <span>(필수)</span></label>
+        <p class="register-help" id="consent-details">수집 항목: 이름, 휴대전화 번호, 이메일(선택) · 이용 목적: 분실물 확인 및 연락 안내<br>보유 기간: 등록일로부터 1년 또는 삭제 요청 시까지</p>
+        <p class="register-error" id="consent-error" role="alert" hidden>개인정보 수집 및 이용에 동의해 주세요.</p>
+      </div>
+      </div>
+    </section>
+    <div class="register-bottom">
+      <p class="register-help">등록한 물건 정보와 사진은 분실물 찾기에 공개됩니다. 입력 내용을 한 번 더 확인해 주세요.</p>
+      <div class="register-actions">
+        <a class="button register-secondary" href="../home/index.html">취소</a>
+        <button class="button register-submit" id="register-preview" type="button" data-complete-url="./register-complete.html">습득물 등록</button>
+      </div>
+    </div>
+    </form>
+  </div>
 </main>
 <footer class="site-footer">
   <div class="container footer-inner">

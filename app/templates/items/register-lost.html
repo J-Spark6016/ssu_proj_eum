@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>분실물 등록 · E:UM</title>
+  <meta name="description" content="잃어버린 물건과 당신의 일상을 다시 잇습니다.">
+  <link rel="stylesheet" href="../../static/css/tokens.css">
+  <link rel="stylesheet" href="../../static/css/base.css">
+  <link rel="stylesheet" href="../../static/css/components.css">
+  <link rel="stylesheet" href="../../static/css/pages/items-register.css">
+  <script src="../../static/js/common.js" defer></script>
+  <script src="../../static/js/api/auth.js" defer></script>
+  <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/pages/items-register.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문 바로가기</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../home/index.html" aria-label="E:UM 홈">
+      <img src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="header-menu" hidden>메뉴</button>
+    <div class="header-menu" id="header-menu">
+      <nav class="primary-nav" aria-label="주 메뉴">
+        <a href="../map/index.html">지도에서 찾기</a>
+        <a href="../items/list.html">분실·습득 목록</a>
+        <details class="register-nav">
+          <summary>분실·습득 등록</summary>
+          <div class="register-nav-links">
+            <a href="../items/register-lost.html" aria-current="page">분실물 등록 <span>잃어버린 물건을 찾고 있어요</span></a>
+            <a href="../items/register.html">습득물 등록 <span>발견한 물건의 주인을 찾고 있어요</span></a>
+          </div>
+        </details>
+      </nav>
+      <nav class="account-nav" aria-label="계정">
+        <a href="../auth/signup.html">회원가입</a>
+        <a class="button" href="../auth/login.html">로그인</a>
+      </nav>
+    </div>
+  </div>
+</header>
+  <main id="main-content" class="register-page lost-register" tabindex="-1">
+  <div class="container">
+    <h1>분실물 등록</h1>
+    <div class="lost-register-intro">
+      <p class="register-intro">잃어버린 물건의 정보를 남겨주세요. 다시 찾을 수 있도록 함께 도와드릴게요.</p>
+      <p class="register-help"><span class="register-required">*</span> 표시는 필수 입력 항목입니다.</p>
+    </div>
+    <p class="lost-register-notice"><img src="../../static/icons/lost-register-info.svg" alt="" width="20" height="20"> 등록 전에 확인해주세요. 물건의 특징과 분실 장소를 자세히 적을수록 찾는 데 도움이 됩니다. 연락처는 목록에 공개되지 않습니다.</p>
+    <form id="lost-item-form" autocomplete="off">
+    <section class="register-card">
+      <h2><span>01</span> 분실한 물건 정보</h2>
+      <p class="register-description">물건을 알아볼 수 있는 특징을 함께 적어주세요.</p>
+      <div class="register-grid">
+      <div class="register-field register-wide">
+        <label for="photos">물건 사진</label>
+        <div class="register-photo-zone" id="photo-zone">
+          <input type="file" id="photos" name="photos" accept="image/jpeg,image/png" multiple aria-describedby="photo-help photo-error" hidden>
+          <button type="button" class="register-photo-add" id="photo-add"><img src="../../static/icons/register-camera.svg" alt="" width="30" height="30"> 사진 추가</button>
+          <div id="photo-help">
+            <strong>사진을 끌어다 놓거나 ‘사진 추가’를 눌러주세요.</strong>
+            <p class="register-help">JPG, PNG · 사진 1장당 최대 10MB · 최대 5장</p>
+            <p class="register-help">물건의 전체 모습과 특징이 잘 보이게 촬영해 주세요. 첫 번째 사진이 대표 사진으로 표시됩니다.</p>
+            <p class="register-photo-count" id="photo-count" aria-live="polite">0 / 5장</p>
+          </div>
+        </div>
+        <p class="register-error" id="photo-error" role="alert" hidden></p>
+        <ul class="register-previews" id="photo-previews" hidden></ul>
+      </div>
+      <div class="register-field">
+        <label for="item-name">물품명 <span class="register-required">*</span></label>
+        <input id="item-name" name="item-name" aria-describedby="item-name-error" type="text" placeholder="예: 검정색 가죽 지갑" required>
+
+        <p class="register-error" id="item-name-error" role="alert" hidden>물품명 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="category">분류 <span class="register-required">*</span></label>
+        <select id="category" name="category" aria-describedby="category-error" class="register-select-category" required>
+          <option value="" selected disabled>물건 종류를 선택해 주세요</option>
+          <option>지갑</option>
+          <option>휴대폰</option>
+          <option>이어폰</option>
+          <option>가방</option>
+          <option>우산</option>
+          <option>의류</option>
+          <option>기타</option>
+        </select>
+
+        <p class="register-error" id="category-error" role="alert" hidden>분류 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-wide">
+        <div class="register-field">
+        <label for="description">물건의 특징 <span class="register-required">*</span></label>
+        <div class="register-textarea">
+          <textarea id="description" name="description" aria-describedby="description-error" maxlength="1000" required placeholder="색상, 브랜드, 크기, 흠집 등 물건을 구별할 수 있는 특징을 적어주세요."></textarea>
+          <p id="description-count" class="register-help">0 / 1,000</p>
+        </div>
+        <p class="register-help">개인정보가 노출되지 않도록 주의해 주세요.</p>
+        <p class="register-error" id="description-error" role="alert" hidden>물건의 특징 항목을 확인해 주세요.</p>
+      </div>
+      </div>
+      </div>
+    </section>
+    <section class="register-card">
+      <h2><span>02</span> 언제, 어디서 잃어버리셨나요?</h2>
+      <p class="register-description">마지막으로 물건을 확인한 시간과 장소를 알려주세요.</p>
+      <div class="register-grid">
+      <div class="register-field">
+        <label for="lost-date">분실 일자 <span class="register-required">*</span></label>
+        <input id="lost-date" name="lost-date" aria-describedby="lost-date-error" type="date" required>
+
+        <p class="register-error" id="lost-date-error" role="alert" hidden>분실 일자 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="lost-time">분실 시간</label>
+        <input id="lost-time" name="lost-time" aria-describedby="lost-time-error" type="time">
+
+        <p class="register-error" id="lost-time-error" role="alert" hidden>분실 시간 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="province">시·도 <span class="register-required">*</span></label>
+        <select id="province" name="province" aria-describedby="province-error" class="register-select-region" required>
+          <option value="" selected disabled>선택해 주세요</option>
+          <option>서울특별시</option>
+          <option>부산광역시</option>
+          <option>대구광역시</option>
+          <option>인천광역시</option>
+          <option>광주광역시</option>
+          <option>대전광역시</option>
+          <option>울산광역시</option>
+          <option>세종특별자치시</option>
+          <option>경기도</option>
+          <option>강원특별자치도</option>
+          <option>충청북도</option>
+          <option>충청남도</option>
+          <option>전북특별자치도</option>
+          <option>전라남도</option>
+          <option>경상북도</option>
+          <option>경상남도</option>
+          <option>제주특별자치도</option>
+        </select>
+
+        <p class="register-error" id="province-error" role="alert" hidden>시·도 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="district">시·군·구 <span class="register-required">*</span></label>
+        <input id="district" name="district" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
+
+        <p class="register-error" id="district-error" role="alert" hidden>시·군·구 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field register-wide">
+        <label for="lost-place">상세 장소</label>
+        <div class="lost-register-place">
+          <input id="lost-place" name="lost-place" type="text" placeholder="상세 장소를 입력해주세요" aria-describedby="lost-place-help lost-place-error">
+          <a class="button register-secondary" href="../map/index.html"><img src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> 지도에서 선택</a>
+        </div>
+        <p id="lost-place-help" class="register-help"><img src="../../static/icons/lost-register-location.svg" alt="" width="16" height="16"> 위치를 입력하거나 지도에서 선택해주세요.</p>
+        <p class="register-error" id="lost-place-error" role="alert" hidden>상세 장소 항목을 확인해 주세요.</p>
+      </div>
+      </div>
+    </section>
+    <section class="register-card">
+      <h2><span>03</span> 비공개 연락처</h2>
+      <p class="register-description">물건을 찾았을 때 연락받을 정보를 입력해주세요. 연락처는 공개되지 않습니다.</p>
+      <div class="register-grid">
+      <div class="register-field">
+        <label for="contact-name">이름 <span class="register-required">*</span></label>
+        <input id="contact-name" name="contact-name" aria-describedby="contact-name-error" type="text" placeholder="이름을 입력해주세요" required>
+
+        <p class="register-error" id="contact-name-error" role="alert" hidden>이름 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-field">
+        <label for="contact-phone">휴대전화 번호 <span class="register-required">*</span></label>
+        <input id="contact-phone" name="contact-phone" aria-describedby="contact-phone-error" type="tel" placeholder="휴대전화 번호를 입력해 주세요" required>
+
+        <p class="register-error" id="contact-phone-error" role="alert" hidden>휴대전화 번호 항목을 확인해 주세요.</p>
+      </div>
+      <div class="register-wide"><div class="register-field">
+        <label for="contact-email">이메일</label>
+        <input id="contact-email" name="contact-email" aria-describedby="contact-email-error" type="email" placeholder="이메일을 입력해 주세요">
+
+        <p class="register-error" id="contact-email-error" role="alert" hidden>이메일 항목을 확인해 주세요.</p>
+      </div></div>
+      <div class="register-consent register-wide">
+        <label for="consent"><input id="consent" name="consent" type="checkbox" aria-describedby="consent-details consent-error" required> 개인정보 수집 및 이용에 동의합니다. <span>(필수)</span></label>
+        <p class="register-help" id="consent-details">수집 항목: 이름, 휴대전화 번호, 이메일(선택) · 이용 목적: 분실물 확인 및 연락 안내<br>보유 기간: 등록일로부터 1년 또는 삭제 요청 시까지</p>
+        <p class="register-error" id="consent-error" role="alert" hidden>개인정보 수집 및 이용에 동의해 주세요.</p>
+      </div>
+      </div>
+    </section>
+    <div class="register-bottom">
+      <p class="register-help">등록한 물건 정보와 사진은 분실물 찾기에 공개됩니다. 입력 내용을 한 번 더 확인해 주세요.</p>
+      <div class="register-actions">
+        <a class="button register-secondary" href="../home/index.html">취소</a>
+        <button class="button register-submit" id="register-preview" type="button" data-complete-url="./register-lost-complete.html">분실물 등록</button>
+      </div>
+    </div>
+    </form>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <a href="../home/index.html" aria-label="E:UM 홈">E:UM</a>
+      <p>잃어버린 물건과 당신의 일상을 다시 잇습니다.</p>
+    </div>
+    <nav class="footer-nav" aria-label="서비스 안내">
+      <a href="../info/guide.html">이용 안내</a>
+      <a href="../info/terms.html">이용약관</a>
+      <a href="../info/privacy.html">개인정보처리방침</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

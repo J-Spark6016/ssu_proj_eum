@@ -6,6 +6,25 @@
 .primary-nav { display: flex; gap: 48px; align-items: center; font-weight: 600; font-size: 16px; }
 .primary-nav a, .account-nav a { white-space: nowrap; }
 .primary-nav a:hover, .primary-nav a[aria-current], .footer-nav a:hover { color: var(--color-primary); }
+.register-nav { position: relative; }
+.register-nav summary { cursor: pointer; white-space: nowrap; list-style: none; }
+.register-nav summary::-webkit-details-marker { display: none; }
+.register-nav summary:hover, .register-nav:has(a[aria-current]) summary { color: var(--color-primary); }
+.register-nav summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.register-nav-links {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 12px);
+  left: 0;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: 0 8px 20px rgb(20 43 53 / 12%);
+}
+.register-nav-links a { display: block; padding: 10px 14px; border-radius: 8px; }
+.register-nav-links a:hover, .register-nav-links a:focus-visible { background: var(--color-bg); }
+.register-nav-links span { display: block; color: var(--color-muted); font-size: 14px; font-weight: 400; }
 .account-nav { display: flex; align-items: center; gap: 24px; color: var(--color-muted); font-size: 15px; font-weight: 500; }
 .account-nav a[href$="signup.html"] { transition: color 150ms ease; }
 .account-nav a[href$="signup.html"]:hover { color: #065f57; }
@@ -30,6 +49,9 @@
   .header-menu.is-collapsed { display: none; }
   .primary-nav { flex-direction: column; align-items: stretch; gap: 8px; }
   .primary-nav a { padding-block: 10px; }
+  .register-nav summary { padding-block: 10px; }
+  .register-nav-links { position: static; box-shadow: none; }
+  .register-nav-links a { white-space: normal; }
   .footer-inner { align-items: flex-start; flex-direction: column; padding-block: 32px; gap: 24px; }
 }
 
