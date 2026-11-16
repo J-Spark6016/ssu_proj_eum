@@ -1,0 +1,69 @@
+.filters { background: var(--color-surface); }
+.filters { position: relative; padding: 32px 29px; border-radius: 20px; }
+.filters summary { cursor: pointer; list-style: none; padding-right: 85px; }
+.filters summary::-webkit-details-marker { display: none; }
+.filters strong { font-size: 20px; font-weight: 600; line-height: 26px; }
+.filters strong img { margin-left: 16px; vertical-align: middle; }
+.filters small { display: block; margin-top: 6px; color: var(--color-muted); font-size: 14px; line-height: 20px; }
+.filter-reset { position: absolute; right: 43px; top: 52px; display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--color-muted); }
+.filter-fields { margin-top: 16px; display: grid; gap: 16px; }
+.filter-primary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.filter-secondary { display: grid; grid-template-columns: minmax(0, 674fr) minmax(0, 496fr) auto; gap: 24px; align-items: start; }
+.filter-secondary > .button { margin-top: 31px; }
+.filter-fields label { display: block; min-width: 0; }
+.filter-fields select:has(.filter-hint:checked), .filter-fields .filter-hint { color: var(--color-muted); }
+.filter-fields option { color: #000; }
+.filter-fields label, .filter-fields legend { color: var(--color-ink); font-weight: 600; }
+.filter-fields select, .dates label { width: 100%; min-width: 0; height: 48px; margin-top: 8px; padding: 0 20px; border: 1px solid var(--color-line); border-radius: 12px; background: white; color: #000; font-weight: 400; font-size: 18px; }
+.filter-fields select { padding-right: 44px; appearance: none; background: white url('../../icons/list-filter-chevron.svg') no-repeat right 18px center; }
+.filter-primary select { height: 50px; margin-top: 10px; border-radius: 8px; background-image: url('../../icons/list-select-chevron.svg'); }
+.filter-fields fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.dates { display: flex; align-items: center; gap: 12px; }
+.dates label { position: relative; display: flex; align-items: center; background: white url('../../icons/list-date-calendar.svg') no-repeat right 16px center; }
+.dates label > span { color: var(--color-muted); }
+.filter-fields select:focus, .dates label:focus-within {
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary);
+}
+.dates input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0 40px 0 16px;
+  border-radius: inherit;
+  background: transparent;
+  color: #000;
+  cursor: pointer;
+}
+.dates input:focus { outline: none; }
+.dates input:invalid { opacity: 0; }
+.dates label:has(input:valid) > span { visibility: hidden; }
+/* Chromium and WebKit expose the native picker through this control. */
+.dates input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 1250px) {
+  .filter-secondary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; }
+}
+@media (max-width: 1050px) {
+  .filter-secondary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .filter-secondary > .button { margin-top: 0; grid-column: 1 / -1; justify-self: end; }
+}
+@media (max-width: 700px) {
+  .filters { padding: 20px; }
+  .filter-reset { right: 20px; top: 22px; }
+  .filter-primary, .filter-secondary { grid-template-columns: minmax(0, 1fr); }
+  .dates { gap: 4px; }
+  .dates label { padding-inline: 8px; background-position: right 8px center; font-size: 14px; }
+  .dates input { padding-inline: 8px 30px; font-size: 13px; }
+}

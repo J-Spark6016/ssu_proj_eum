@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../../static/css/tokens.css">
   <link rel="stylesheet" href="../../static/css/base.css">
   <link rel="stylesheet" href="../../static/css/components.css">
+  <link rel="stylesheet" href="../../static/css/components/item-filters.css">
   <link rel="stylesheet" href="../../static/css/pages/items-list.css">
   <script src="../../static/js/pages/items-list.js" defer></script>
   <script src="../../static/js/common.js" defer></script>
@@ -51,16 +52,16 @@
           <div class="filter-primary">
             <label>물품 유형
               <select name="type" data-filter="type">
-                <option value="">선택해주세요</option>
+                <option value="" class="filter-hint">선택해주세요</option>
                 <option value="lost">분실물</option>
                 <option value="found">습득물</option>
               </select>
             </label>
             <label>시·도
-              <select name="province" data-filter="province"><option value="">선택해주세요</option></select>
+              <select name="province" data-filter="province"><option value="" class="filter-hint">선택해주세요</option></select>
             </label>
             <label>시·군·구
-              <select name="district" data-filter="district"><option value="">선택해주세요</option></select>
+              <select name="district" data-filter="district"><option value="" class="filter-hint">선택해주세요</option></select>
             </label>
           </div>
           <div class="filter-secondary">

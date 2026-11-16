@@ -1,29 +1,5 @@
 .items-page { width: min(100%, var(--page-width)); margin-inline: auto; padding: 30px var(--page-gutter) 112px; }
-.filters, .items-empty, .item-card { background: var(--color-surface); border-radius: 30px; }
-.filters { position: relative; padding: 32px 29px; border-radius: 20px; }
-.filters summary { cursor: pointer; list-style: none; padding-right: 85px; }
-.filters summary::-webkit-details-marker { display: none; }
-.filters strong { font-size: 20px; font-weight: 600; line-height: 26px; }
-.filters strong img { margin-left: 16px; vertical-align: middle; }
-.filters small { display: block; margin-top: 6px; color: var(--color-muted); font-size: 14px; line-height: 20px; }
-.filter-reset { position: absolute; right: 43px; top: 52px; display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--color-muted); }
-.filter-fields { margin-top: 16px; display: grid; gap: 16px; }
-.filter-primary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.filter-secondary { display: grid; grid-template-columns: minmax(0, 674fr) minmax(0, 496fr) auto; gap: 24px; align-items: start; }
-.filter-secondary > .button { margin-top: 31px; }
-.filter-fields label { display: block; min-width: 0; }
-.filter-fields select:has(option:checked[value=""]) { color: var(--color-muted); }
-.filter-fields label, .filter-fields legend { color: var(--color-ink); font-weight: 600; }
-.filter-fields select, .dates label { width: 100%; min-width: 0; height: 48px; margin-top: 8px; padding: 0 20px; border: 1px solid var(--color-line); border-radius: 12px; background: white; color: var(--color-ink); font-weight: 400; font-size: 18px; }
-.filter-fields select { padding-right: 44px; appearance: none; background: white url('../../icons/list-filter-chevron.svg') no-repeat right 18px center; }
-.filter-primary select { height: 50px; margin-top: 10px; border-radius: 8px; background-image: url('../../icons/list-select-chevron.svg'); }
-.filter-fields fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
-.dates { display: flex; align-items: center; gap: 12px; }
-.dates label { position: relative; display: flex; align-items: center; background: white url('../../icons/list-date-calendar.svg') no-repeat right 16px center; }
-.dates label > span { color: var(--color-muted); }
-.dates input { position: absolute; inset: 0; width: 100%; border: 0; padding-inline: 12px; border-radius: inherit; opacity: 0; }
-.dates input:focus, .dates input:valid { opacity: 1; background: white; color: var(--color-ink); }
-.dates input::-webkit-calendar-picker-indicator { background: url('../../icons/list-date-calendar.svg') center / 20px 20px no-repeat; width: 20px; height: 20px; padding: 0; cursor: pointer; }
+.items-empty, .item-card { background: var(--color-surface); border-radius: 30px; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 30px 0; }
 .list-heading h1 { font-size: 22px; }
 .item-content h2 { font-size: 24px; font-weight: 600; }
@@ -52,25 +28,19 @@
 .item-detail { align-self: end; display: inline-flex; align-items: center; justify-content: end; gap: 16px; padding: 0 0 5px; border: 0; background: transparent; color: var(--color-muted); font-size: 20px; white-space: nowrap; }
 .item-detail img { transform: rotate(-90deg); }
 @media (max-width: 1250px) {
-  .filter-secondary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; }
   .item-card { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; }
   .item-detail { grid-column: 2; }
   .item-content dl { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 18px; }
   .item-found-place { grid-column: 1 / -1; grid-row: 3; }
 }
 @media (max-width: 1050px) {
-  .filter-secondary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
-  .filter-secondary > .button { margin-top: 0; grid-column: 1 / -1; justify-self: end; }
   .item-content dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .filters, .item-card { padding: 20px; }
-  .filter-reset { right: 20px; top: 22px; }
-  .filter-primary, .filter-secondary, .item-card, .item-content dl { grid-template-columns: minmax(0, 1fr); }
+  .item-card { padding: 20px; }
+  .item-card, .item-content dl { grid-template-columns: minmax(0, 1fr); }
   .item-content dl > div, .item-detail { grid-column: auto; grid-row: auto; }
   .item-content dl { margin-top: 16px; }
-  .dates { gap: 4px; }
-  .dates label { padding-inline: 8px; background-position: right 6px center; font-size: 14px; }
   .items-empty { min-height: 450px; }
   .items-empty p { font-size: 16px; }
 }
@@ -98,5 +68,4 @@
   .skeleton-card { padding: 20px; gap: 16px; }
   .skeleton-card::before { flex-basis: 28%; height: 96px; }
   [data-item-results] .list-heading { align-items: flex-start; flex-direction: column; }
-  .dates input { padding-inline: 4px; font-size: 13px; }
 }
