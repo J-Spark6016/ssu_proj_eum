@@ -51,11 +51,11 @@
     <p class="eyebrow">FIND YOUR EVERYDAY</p>
     <h1 id="home-title">잃어버린 물건,<br>이음에서 다시 만나요.</h1>
     <p class="home-description">어디서 잃어버렸는지 막막할 때, 물건과 장소부터 찾아보세요.</p>
-    <!-- 검색어 입력만 가능하며 검색 버튼·엔터 처리는 추후 연결한다. -->
-    <div class="home-search" role="search" aria-label="통합 분실물 검색">
-      <input type="search" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?  예: 검정 지갑, 무선 이어폰">
-      <button class="button" type="button">분실물 검색 <span aria-hidden="true">→</span></button>
-    </div>
+    <!-- 버튼이나 엔터로 검색 화면(items/search.html?keyword=검색어)으로 이동한다. -->
+    <form class="home-search" role="search" aria-label="통합 분실물 검색" action="../items/search.html" method="get">
+      <input type="search" name="keyword" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?  예: 검정 지갑, 무선 이어폰">
+      <button class="button" type="submit">분실물 검색 <span aria-hidden="true">→</span></button>
+    </form>
     <div class="home-keywords" aria-label="자주 찾는 물건">
       <p>자주 찾는 물건</p>
       <!-- 검색 결과 화면에서 keyword 쿼리 값을 읽어 검색 조건으로 사용한다. -->

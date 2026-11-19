@@ -34,6 +34,30 @@ def _load_dotenv(path: Path) -> None:
         os.environ.setdefault(key.strip(), value.strip())
 
 
+_PUBLIC_ITEM_MODULES = ("app.repositories.public_item_repository", "app.services.public_items")
+
+
+def _setup_public_items(app: Flask, user_repository) -> None:
+    """공공데이터(서울 열린데이터·경찰청 유실물) 습득물 기능을 연결합니다.
+
+    임시 안전장치: 해당 모듈 파일이 아직 저장소에 올라오지 않은 경우에도 서버가 켜지도록,
+    그 모듈이 없을 때만 경고를 남기고 건너뜁니다. 파일이 올라오면 그대로 동작합니다.
+    """
+    try:
+        from .repositories.public_item_repository import PublicItemRepository
+        from .services.public_items.service import PublicItemService
+        from .services.public_items.commands import register_commands
+    except ModuleNotFoundError as error:
+        if not (error.name or "").startswith(_PUBLIC_ITEM_MODULES):
+            raise  # 다른 패키지가 없는 경우는 숨기지 않습니다.
+        app.logger.warning("공공데이터 습득물 모듈이 없어 해당 기능 없이 실행합니다. (%s)", error.name)
+        return
+    public_repository = PublicItemRepository(
+        app.config['PUBLIC_ITEMS_SQLITE_PATH'], user_repository.settings if app.config['DB_HOST'] else None)
+    app.extensions['public_item_service'] = PublicItemService(public_repository, app.config)
+    register_commands(app)
+
+
 def create_app(config: dict | None = None) -> Flask:
     return configure_app(Flask(__name__, static_folder=None), config)
 
@@ -91,25 +115,24 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         from .repositories.mysql_route_repository import MySQLRouteRepository
 
         route_repository = MySQLRouteRepository(user_repository.settings)
+
+        from .repositories.mysql_found_item_repository import MySQLFoundItemRepository
+
+        found_item_repository = MySQLFoundItemRepository(user_repository.settings)
     else:
         user_repository = MemoryUserRepository()
         route_repository = MemoryRouteRepository()
         if app.config["SEED_TEST_USERS"]:
             user_repository.seed_test_users()
+        found_item_repository = MemoryFoundItemRepository(
+            SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
+        )
 
     app.extensions["auth_service"] = AuthService(user_repository)
     app.extensions["route_service"] = RouteService(route_repository)
-    app.extensions["found_item_repository"] = MemoryFoundItemRepository(
-        SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
-    )
+    app.extensions["found_item_repository"] = found_item_repository
 
-    from .repositories.public_item_repository import PublicItemRepository
-    from .services.public_items.service import PublicItemService
-    public_repository = PublicItemRepository(
-        app.config['PUBLIC_ITEMS_SQLITE_PATH'], user_repository.settings if app.config['DB_HOST'] else None)
-    app.extensions['public_item_service'] = PublicItemService(public_repository, app.config)
-    from .services.public_items.commands import register_commands
-    register_commands(app)
+    _setup_public_items(app, user_repository)
 
     from .routes.auth import bp as auth_bp
     from .routes.items import bp as items_bp

@@ -19,3 +19,21 @@ CREATE TABLE IF NOT EXISTS user_routes (
     INDEX idx_user_routes_user (user_id, id),
     CONSTRAINT fk_user_routes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 습득물. 홈 지도 핀과 경로 매칭(/api/items/nearby, /api/routes/.../matches)에 쓰입니다.
+-- found_at은 한국 시간(KST) 기준으로 저장합니다.
+CREATE TABLE IF NOT EXISTS found_items (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(100) NOT NULL,
+    category VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT '보관중',
+    place_name VARCHAR(100) NOT NULL,
+    lat DECIMAL(9, 6) NOT NULL,
+    lng DECIMAL(9, 6) NOT NULL,
+    found_at DATETIME NOT NULL,
+    province VARCHAR(20) NOT NULL DEFAULT '',
+    district VARCHAR(20) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_found_items_lat_lng (lat, lng),
+    INDEX idx_found_items_found_at (found_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

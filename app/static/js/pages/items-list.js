@@ -62,10 +62,96 @@ function updateItemApplyButton() {
 }
 
 
+// ── 서버 연결 ───────────────────────────────────────────────
+// API 응답(app/routes/items.py) → appendLostItem이 쓰는 필드 이름으로 바꿉니다.
+function toCardItem(apiItem) {
+  return {
+    id: apiItem.id,
+    type: apiItem.type,
+    name: apiItem.title,
+    category: apiItem.category,
+    foundDate: apiItem.foundAt.slice(0, 10).replaceAll('-', '.'),
+    storagePlace: apiItem.placeName,
+    foundPlace: [apiItem.province, apiItem.district].filter(Boolean).join(' '),
+  };
+}
 
-// [data-filter="province"/"district"/"category"]의 option은 담당자가 데이터로 채웁니다.
-// [data-filter-apply]와 [data-item-retry]에 검색 및 재요청 동작을 연결합니다.
-// 초기화는 입력값과 날짜 오류 표시를 함께 초기화합니다.
-document.querySelector('#item-filters').addEventListener('reset', () => {
+const itemForm = document.querySelector('#item-filters');
+const provinceSelect = itemForm.querySelector('[data-filter="province"]');
+const districtSelect = itemForm.querySelector('[data-filter="district"]');
+const categorySelect = itemForm.querySelector('[data-filter="category"]');
+let itemRegions = {};
+let itemRequestSeq = 0;
+
+function fillOptions(select, values) {
+  // 첫 번째 option(선택해주세요 / 전체 물품)은 남기고 나머지를 다시 채웁니다.
+  select.replaceChildren(select.options[0]);
+  for (const value of values) select.append(new Option(value, value));
+}
+
+function updateDistrictOptions() {
+  const districts = itemRegions[provinceSelect.value] || [];
+  fillOptions(districtSelect, districts);
+  districtSelect.disabled = !provinceSelect.value;
+}
+
+async function loadItemFilterOptions() {
+  const res = await EumItems.filters();
+  if (!res.ok) return; // 선택지가 없어도 목록 자체는 볼 수 있게 둡니다.
+  itemRegions = res.regions;
+  fillOptions(provinceSelect, Object.keys(itemRegions));
+  fillOptions(categorySelect, res.categories);
+  updateDistrictOptions();
+}
+
+function currentItemFilters() {
+  const data = new FormData(itemForm);
+  return {
+    type: data.get('type'),
+    province: data.get('province'),
+    district: districtSelect.disabled ? '' : data.get('district'),
+    category: data.get('category'),
+    startDate: data.get('startDate'),
+    endDate: data.get('endDate'),
+  };
+}
+
+async function loadItems() {
+  const seq = ++itemRequestSeq;
+  document.querySelector('[data-item-list]').replaceChildren();
+  setItemResultsState('loading');
+  const res = await EumItems.list(currentItemFilters());
+  if (seq !== itemRequestSeq) return; // 그사이 새 검색을 시작했으면 이전 응답은 버립니다.
+  if (!res.ok) {
+    document.querySelector('[data-item-error] p').textContent = res.message;
+    setItemResultsState('error');
+    return;
+  }
+  // 조건을 걸었는데 결과가 없으면 "등록된 물건이 없다"가 아니라 "조건에 맞는 물건이 없다"로 안내합니다.
+  const filtered = Object.values(currentItemFilters()).some(Boolean);
+  document.querySelector('[data-item-empty] h2').textContent =
+    filtered ? '조건에 맞는 물건이 없어요' : '아직 등록된 분실물이 없어요';
+  res.items.forEach((item) => appendLostItem(toCardItem(item)));
+  setItemResultsState('success');
+}
+
+function checkItemDates() {
+  const { startDate, endDate } = currentItemFilters();
+  setItemDateError(Boolean(startDate && endDate && startDate > endDate));
+}
+
+provinceSelect.addEventListener('change', updateDistrictOptions);
+for (const input of itemForm.querySelectorAll('input[type="date"]')) {
+  input.addEventListener('change', checkItemDates);
+}
+itemForm.querySelector('[data-filter-apply]').addEventListener('click', loadItems);
+document.querySelector('[data-item-retry]').addEventListener('click', loadItems);
+
+// 초기화는 입력값과 날짜 오류 표시를 지우고 전체 목록을 다시 불러옵니다.
+itemForm.addEventListener('reset', () => {
   setItemDateError(false);
+  setTimeout(() => { updateDistrictOptions(); loadItems(); }); // reset이 값을 지운 뒤에 실행
 });
+
+loadItemFilterOptions();
+loadItems();
