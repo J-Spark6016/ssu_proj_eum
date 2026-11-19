@@ -24,5 +24,35 @@
     return { ok: false, code: data.code || "UNKNOWN_ERROR", message: data.message || "요청을 처리하지 못했습니다." };
   }
 
-  window.EumItems = { nearby };
+  async function register(formData) {
+    if (window.EumAuth && window.EumAuth.mode === "mock") return SERVER_REQUIRED;
+    let response;
+    try {
+      response = await fetch("/api/items", {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        body: formData,
+        credentials: "same-origin",
+      });
+    } catch {
+      return { ...NETWORK_ERROR, message: "저장 응답을 확인하지 못했어요. 같은 화면에서 다시 등록해 주세요." };
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.item) return { ok: true, ...data };
+    return { ok: false, code: data.code || "UNKNOWN_ERROR", field: data.field,
+      message: data.message || "등록에 실패했습니다. 입력 내용을 확인하고 다시 시도해 주세요." };
+  }
+
+  async function registration(id) {
+    let response;
+    try {
+      response = await fetch(`/api/items/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+    } catch {
+      return NETWORK_ERROR;
+    }
+    const data = await response.json().catch(() => ({}));
+    return response.ok ? { ok: true, ...data } : { ok: false, ...data };
+  }
+
+  window.EumItems = { nearby, register, registration };
 })();

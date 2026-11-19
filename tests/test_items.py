@@ -2,6 +2,7 @@
 import pytest
 
 from app import create_app
+from app.repositories.mysql_item_repository import ItemRepositoryError
 
 NORYANGJIN = (37.5133, 126.9425)  # 노량진역
 
@@ -49,6 +50,16 @@ def test_nearby_radius(client):
 
 def test_nearby_far_from_everything_is_empty(client):
     assert nearby(client, lat=35.1796, lng=129.0756).get_json()["items"] == []  # 부산
+
+
+def test_nearby_database_failure_returns_retryable_error(client, monkeypatch):
+    def unavailable(*_bounds):
+        raise ItemRepositoryError()
+
+    monkeypatch.setattr(client.application.extensions["found_item_repository"], "list_in_bbox", unavailable)
+    response = nearby(client)
+    assert response.status_code == 503
+    assert response.get_json()["code"] == "DB_UNAVAILABLE"
 
 
 @pytest.mark.parametrize("params", [

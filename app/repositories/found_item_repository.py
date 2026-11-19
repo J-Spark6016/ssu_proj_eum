@@ -1,8 +1,4 @@
-"""습득물 저장소 인터페이스와 임시 샘플 데이터.
-
-found_items 테이블 구성이 팀 협의로 정해지기 전까지 화면·매칭 개발을 위한 가짜 데이터입니다.
-협의가 끝나면 MySQL 구현(MySQLFoundItemRepository)을 추가하고 app/__init__.py에서 교체하세요.
-"""
+"""습득물 조회 인터페이스와 MySQL을 설정하지 않은 개발 환경의 샘플 데이터."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -22,6 +18,8 @@ class FoundItem:
     lat: float
     lng: float
     found_at: datetime  # 습득 일시
+    province: str = ""
+    district: str = ""
 
     @property
     def found_at_ms(self) -> int:
@@ -38,6 +36,8 @@ class FoundItem:
             "lng": self.lng,
             "foundAt": self.found_at.isoformat(timespec="minutes"),
             "foundAtMs": self.found_at_ms,
+            "province": self.province,
+            "district": self.district,
         }
 
 

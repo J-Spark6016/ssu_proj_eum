@@ -6,53 +6,53 @@ CREATE TABLE IF NOT EXISTS users (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 회원이 등록한 분실·습득 신고. occurred_date/time은 입력한 한국 현지 날짜·시간입니다.
--- created_at/consented_at은 UTC 기준으로 저장하고 화면에서 한국 시간으로 표시합니다.
-CREATE TABLE IF NOT EXISTS items (
+-- 기존 습득물과 회원의 분실·습득 신고를 함께 저장합니다.
+-- 기존 데이터의 id/title/status/place_name/lat/lng/found_at을 그대로 사용합니다.
+-- 기존 샘플은 user_id가 NULL, report_type은 found입니다.
+-- found_at은 한국 현지 날짜·시각, created_at/consented_at은 UTC입니다.
+-- 시간 미입력 시 found_at에는 해당 날짜 00:00을, occurred_time에는 NULL을 저장합니다.
+CREATE TABLE IF NOT EXISTS found_items (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    report_type ENUM('lost', 'found') NOT NULL,
+    user_id INT NULL,
+    submission_key CHAR(36) NULL,
+    report_type ENUM('lost', 'found') NOT NULL DEFAULT 'found',
     title VARCHAR(100) NOT NULL,
     category VARCHAR(30) NOT NULL,
-    description VARCHAR(1000) NOT NULL,
-    occurred_date DATE NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT '보관중',
+    place_name VARCHAR(255) NOT NULL DEFAULT '',
+    lat DECIMAL(10,7) NULL,
+    lng DECIMAL(10,7) NULL,
+    found_at DATETIME NOT NULL,
     occurred_time TIME NULL,
-    province VARCHAR(30) NOT NULL,
-    district VARCHAR(50) NOT NULL,
+    province VARCHAR(30) NOT NULL DEFAULT '',
+    district VARCHAR(50) NOT NULL DEFAULT '',
+    description VARCHAR(1000) NOT NULL DEFAULT '',
     location_detail VARCHAR(255) NULL,
-    latitude DECIMAL(10,7) NULL,
-    longitude DECIMAL(10,7) NULL,
     custody_type ENUM('self', 'institution') NULL,
-    storage_place VARCHAR(255) NULL,
-    contact_name VARCHAR(50) NOT NULL,
-    contact_phone VARCHAR(20) NOT NULL,
+    contact_name VARCHAR(50) NULL,
+    contact_phone VARCHAR(20) NULL,
     contact_email VARCHAR(254) NULL,
     contact_visibility ENUM('private', 'public') NOT NULL DEFAULT 'private',
-    consented_at DATETIME NOT NULL,
-    status ENUM('open', 'resolved') NOT NULL DEFAULT 'open',
+    consented_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
-    INDEX idx_items_user_created (user_id, created_at, id),
-    INDEX idx_items_type_status_date (report_type, status, occurred_date, id),
-    INDEX idx_items_region_category_date (province, district, category, occurred_date),
-    INDEX idx_items_location (latitude, longitude),
-    CONSTRAINT fk_items_user FOREIGN KEY (user_id) REFERENCES users (id),
-    CONSTRAINT chk_items_coordinates CHECK (
-        (latitude IS NULL AND longitude IS NULL)
-        OR (latitude IS NOT NULL AND longitude IS NOT NULL
-            AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)
+    UNIQUE KEY uq_found_items_submission (user_id, submission_key),
+    INDEX idx_found_items_lat_lng (lat, lng),
+    INDEX idx_found_items_found_at (found_at),
+    INDEX idx_found_items_user_created (user_id, created_at, id),
+    INDEX idx_found_items_type_status_date (report_type, status, found_at, id),
+    INDEX idx_found_items_region_category_date (province, district, category, found_at),
+    CONSTRAINT fk_found_items_user FOREIGN KEY (user_id) REFERENCES users (id),
+    CONSTRAINT chk_found_items_coordinates CHECK (
+        (lat IS NULL AND lng IS NULL)
+        OR (lat IS NOT NULL AND lng IS NOT NULL
+            AND lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180)
     ),
-    CONSTRAINT chk_items_occurred_time CHECK (
+    CONSTRAINT chk_found_items_occurred_time CHECK (
         occurred_time IS NULL OR occurred_time BETWEEN '00:00:00' AND '23:59:59'
-    ),
-    CONSTRAINT chk_items_found_storage CHECK (
-        report_type = 'lost'
-        OR (custody_type IS NOT NULL AND storage_place IS NOT NULL
-            AND CHAR_LENGTH(TRIM(storage_place)) > 0)
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 사진 파일은 별도 저장소에 올리고 URL을 저장합니다. sort_order=1이 대표 사진입니다.
--- 순서 범위와 게시글별 중복 제한으로 사진을 최대 5장까지 저장할 수 있습니다.
+-- 사진 URL과 순서를 저장합니다. 기존 item_photos도 found_items에 연결합니다.
 CREATE TABLE IF NOT EXISTS item_photos (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     item_id INT NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS item_photos (
     sort_order TINYINT UNSIGNED NOT NULL,
     created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
     UNIQUE KEY uq_item_photos_order (item_id, sort_order),
-    CONSTRAINT fk_item_photos_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
+    CONSTRAINT fk_item_photos_found_item FOREIGN KEY (item_id) REFERENCES found_items (id) ON DELETE CASCADE,
     CONSTRAINT chk_item_photos_order CHECK (sort_order BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

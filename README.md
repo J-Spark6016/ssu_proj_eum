@@ -8,12 +8,13 @@
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env             # 처음 한 번
-python run.py                    # → http://127.0.0.1:5001
 ```
 
-- 메모리 저장소의 테스트 계정은 `test1234` / `test1234!`, `eum2026` / `eum2026!!`입니다.
-- MySQL 접속 정보가 비어 있으면 메모리 저장소를 사용합니다. 이때는 서버를 재시작하면 가입 정보가 초기화됩니다.
+아래 [MySQL 연결](#mysql-연결)에서 로컬 DB를 준비한 뒤 `python run.py`를 실행하고
+[로컬 홈](http://127.0.0.1:5001)에 접속합니다. 새 개발 DB는 비어 있으니 회원가입부터 진행합니다.
+
+- 화면만 시험하려면 DB 접속 정보를 비워 메모리 모드를 사용할 수 있습니다. 이때만 개발용 테스트 계정을 쓸 수 있습니다.
+  테스트 계정은 `test1234` / `test1234!`, `eum2026` / `eum2026!!`이며, 서버를 재시작하면 가입 정보가 초기화됩니다.
 - 테스트 실행: `python -m pytest`
 
 ### Live Server로 실행 (화면만 확인)
@@ -32,7 +33,23 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 | 분실물 등록 | [등록](http://127.0.0.1:5001/app/templates/items/register-lost.html) | [등록](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost.html) |
 | 분실물 등록 완료 | [완료](http://127.0.0.1:5001/app/templates/items/register-lost-complete.html) | [완료](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost-complete.html) |
 
-등록 버튼은 화면 확인용으로 완료 페이지를 엽니다. 입력값과 사진은 전송하거나 저장하지 않습니다.
+로그인 후 등록하면 `POST /api/items`가 `found_items`와 `item_photos`에 함께 저장합니다.
+기존 습득물과 분실·습득 신고를 같은 테이블에 저장하고 `report_type`으로 구분합니다.
+기존 습득물의 번호·좌표·보관 장소·습득 일시는 유지하며, 기존 행의 `user_id`는 NULL입니다.
+새 신고는 로그인한 회원의 `user_id`를 저장합니다. 주변 검색과 이동 경로 매칭도 같은 DB를 조회합니다.
+완료 화면의 `?id=`로 `GET /api/items/<id>`를 호출해 작성자의 등록 번호·물품명·사진을 확인합니다.
+사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 파일은 로컬 `instance/item-photos/`에,
+DB에는 `/api/items/photos/...` 경로를 저장합니다. 다른 서버에서는 해당 파일 저장소도 공유해야 합니다.
+같은 요청을 재시도하면 중복 등록되지 않도록 `submission_key`를 사용합니다.
+
+이전 `items` 구조의 DB를 이관할 때만 `.venv\Scripts\python.exe -m scripts.init_items_db --drop-empty-items`로
+`found_items`에 등록용 필드를 추가하고 사진의 외래 키를 연결합니다.
+이 명령은 다시 실행할 수 있으며, `items`가 비어 있을 때만 기존 `items` 테이블을 삭제합니다.
+`items`에 신고가 있거나 이전 `items`에 연결된 사진이 있으면 이관이 필요하다는 오류를 반환합니다.
+스키마 변경의 잠금 대기는 5초로 제한합니다. 실패하면 기존 작업이 끝난 뒤 다시 실행합니다.
+새 DB는 `scripts/mysql_schema.sql`을 사용합니다.
+MySQL 설정이 없으면 등록 API는 설정 오류를 반환합니다.
+로컬에서는 프로젝트 루트에서 `.venv\Scripts\python.exe run.py`로 실행합니다.
 
 ## 로그인 구조
 
@@ -73,15 +90,47 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 | `POST /api/routes/matches` `{radius, paths, activities, visits}` | 저장하지 않은 경로 주변 습득물 | 불필요 |
 
 - 주변 습득물 조건: 경로(선·방문 지점)에서 반경 이내이고, **사용자가 그 근처를 지나간 뒤에 습득된** 물건.
-- 습득물은 아직 **임시 샘플 데이터**입니다(`found_item_repository.py`의 `SAMPLE_ITEMS`, `.env`의 `SEED_SAMPLE_ITEMS=0`으로 끔).
-  `found_items` 테이블 구성이 정해지면 `FoundItemRepository`의 MySQL 구현을 추가해 `app/__init__.py`에서 교체합니다.
+- MySQL 접속 설정이 있으면 `found_items`에서 `report_type='found'`인 좌표가 있는 습득물을 조회합니다.
+  MySQL을 설정하지 않은 개발 환경에서만 `SAMPLE_ITEMS`를 사용합니다(`SEED_SAMPLE_ITEMS=0`으로 끔).
 - 지도는 Google Maps JavaScript API를 씁니다. 키는 `static/js/config.js`에 설정하고, Google Cloud Console에서 HTTP 리퍼러 제한을 겁니다.
 
 ## MySQL 연결
 
-1. Enzonic Databases의 **Connect** 화면에서 호스트, 포트, DB 이름, 사용자명, 비밀번호를 확인합니다.
-2. 연결할 DB에 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 한 번 실행해 `users`, `user_routes` 테이블을 생성합니다.
-3. 로컬 `.env` 또는 배포 환경의 환경변수에 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`를 설정하고 `SECRET_KEY`에 임의 문자열을 지정합니다. DB 연결에는 TLS와 서버 인증서 검증을 사용합니다. 별도 CA 인증서가 필요한 환경에서는 `DB_SSL_CA`에 PEM 파일 경로를 설정합니다.
+### Windows에서 프로젝트 전용 DB 시작
+
+Git for Windows와 위에서 설치한 Python 3.11 이상 가상환경을 준비한 후 프로젝트 폴더에서 실행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.setup_local_mysql
+.\.venv\Scripts\python.exe run.py
+```
+
+설정 명령은 MySQL 8.4를 다운로드해 `127.0.0.1:3306`에서 실행하고, [초기 스키마](scripts/mysql_schema.sql)로
+`eum_dev`에 `users`, `found_items`, `item_photos`, `user_routes`를 만듭니다.
+PC마다 별도의 DB 계정, 인증서, 데이터가 `instance/mysql-local/`에 저장됩니다.
+기존 `.env`의 첫 설정은 `instance/mysql-local/previous.env`에 보관하며, 현재 `.env`는 로컬 DB 연결로 설정합니다.
+PC를 재시작한 뒤에는 `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql --start`로 DB를 먼저 켭니다.
+`--start`는 현재 `.env`에 선택한 연결을 유지합니다.
+
+### 기존 MySQL 설치를 사용하는 경우
+
+이미 설치된 MySQL 8.4를 사용하거나 macOS/Linux라면, 로컬 MySQL 관리 계정으로 `eum_dev` 데이터베이스를 만든 뒤
+그 데이터베이스에서 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 실행합니다.
+예를 들어 MySQL 클라이언트에서 `USE eum_dev;`를 실행한 다음 프로젝트 폴더를 기준으로
+`SOURCE scripts/mysql_schema.sql;`을 실행하면 됩니다.
+앱 계정에는 `eum_dev`의 조회·등록·수정·삭제 권한을 주고, `.env.example`을 복사해 만든 `.env`에
+해당 계정과 TLS 인증서에 맞는 접속 주소, CA 경로, 임의의 `SECRET_KEY`를 입력합니다.
+
+### 공용 DB로 전환
+
+공용 테스트 DB를 만들었다면 `.env`의 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+`DB_SSL_CA`를 그 서버에 맞춰 바꿉니다. 이전 DB의 로그인 세션이 섞이지 않도록 환경별로 다른
+`SECRET_KEY`를 쓰고 Flask를 다시 시작합니다. 이미 같은 이름의 OS 환경변수가 있으면
+그 값이 `.env`보다 우선합니다. TLS 검증에 사용할 서버 이름은 인증서와 일치해야 합니다.
+로컬 DB로 돌아갈 때는 Windows 설정 명령을 `--start` 없이 다시 실행하거나 해당 값을 직접 되돌립니다.
+
+팀원끼리는 초기 스키마와 이후 변경 SQL을 Git으로 공유합니다. 로컬에 등록한 테스트 행은 각 PC에 따로 저장됩니다.
+공용 DB의 스키마 변경은 팀에서 정한 담당자가 한 번 적용합니다.
 4. 앱을 실행하고 테스트 계정으로 가입합니다. 앱을 다시 실행한 뒤 같은 계정으로 로그인하면 DB 저장을 확인할 수 있습니다. 자동 생성되는 개발용 계정은 메모리 저장소에서만 제공됩니다.
 
 Enzonic Deploy는 루트의 `main.py`를 실행 진입점으로 사용합니다. 절전 상태인 MySQL에 연결할 때는 기본 25초까지 기다립니다. `DB_CONNECT_TIMEOUT`으로 조정할 수 있으며, 시간이 초과되면 인증 API에서 재시도 안내를 반환합니다.

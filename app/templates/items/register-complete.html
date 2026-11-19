@@ -12,6 +12,8 @@
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/api/items.js" defer></script>
+  <script src="../../static/js/pages/items-register-complete.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
@@ -44,10 +46,10 @@
   <div class="container">
     <div class="register-complete-heading">
       <img src="../../static/icons/register-success.svg" alt="" width="80" height="80">
-      <h1>습득물이 등록되었어요</h1>
-      <p>소중한 물건이 주인에게 돌아갈 수 있도록 도와주셔서 감사합니다.<br>등록한 내용은 지도와 분실·습득 목록에서 확인할 수 있어요.</p>
+      <h1>등록 정보를 확인하고 있어요</h1>
+      <p>저장된 등록 정보를 불러오고 있어요.</p>
     </div>
-    <!-- 등록 API 연동 후 실제 응답으로 채우고 영역을 표시합니다. -->
+    <!-- 로그인한 작성자의 등록 정보를 API에서 불러옵니다. -->
     <section id="registration-result" aria-label="등록 정보" hidden>
       <img id="registered-photo" alt="등록한 물건 사진" hidden>
       <p id="registered-item-name"></p>
@@ -65,7 +67,6 @@
       <a class="button register-secondary" href="../home/index.html">홈으로 가기</a>
       <a class="button" href="./list.html">등록한 습득물 보기</a>
     </div>
-    <p class="register-help register-complete-note">등록한 내용은 게시글에서 확인하고 수정할 수 있어요.</p>
   </div>
 </main>
 <footer class="site-footer">

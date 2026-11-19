@@ -44,9 +44,10 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret-key"),
         SEED_TEST_USERS=os.environ.get("SEED_TEST_USERS", "1") == "1",
-        # 습득물 DB 구성이 정해지기 전까지 쓰는 가짜 습득물 (이동 경로 주변 매칭 확인용)
+        # MySQL을 설정하지 않은 환경의 이동 경로 주변 매칭 확인용 샘플
         SEED_SAMPLE_ITEMS=os.environ.get("SEED_SAMPLE_ITEMS", "1") == "1",
-        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        MAX_CONTENT_LENGTH=52 * 1024 * 1024,  # 사진 5장(각 10MB)과 폼 데이터
+        ITEM_UPLOAD_DIR=os.environ.get("ITEM_UPLOAD_DIR") or str(APP_DIR.parent / "instance" / "item-photos"),
         DB_HOST=os.environ.get("DB_HOST", ""),
         DB_PORT=os.environ.get("DB_PORT", "3306"),
         DB_CONNECT_TIMEOUT=os.environ.get("DB_CONNECT_TIMEOUT", "25"),
@@ -54,12 +55,6 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         DB_USER=os.environ.get("DB_USER", ""),
         DB_PASSWORD=os.environ.get("DB_PASSWORD", ""),
         DB_SSL_CA=os.environ.get("DB_SSL_CA", ""),
-        SEOUL_OPEN_DATA_API_KEY=os.environ.get("SEOUL_OPEN_DATA_API_KEY", ""),
-        POLICE_LOST_API_KEY=os.environ.get("POLICE_LOST_API_KEY", ""),
-        PUBLIC_ITEMS_SQLITE_PATH=os.environ.get("PUBLIC_ITEMS_SQLITE_PATH", str(APP_DIR.parent / 'instance' / 'public-items.sqlite3')),
-        PUBLIC_ITEMS_TIMEOUT=int(os.environ.get("PUBLIC_ITEMS_TIMEOUT", "15")),
-        PUBLIC_ITEMS_SEOUL_DAILY_BUDGET=int(os.environ.get("PUBLIC_ITEMS_SEOUL_DAILY_BUDGET", "5000")),
-        PUBLIC_ITEMS_POLICE_DAILY_BUDGET=int(os.environ.get("PUBLIC_ITEMS_POLICE_DAILY_BUDGET", "10000")),
         SESSION_COOKIE_HTTPONLY=True,   # JS에서 세션 쿠키를 읽지 못하게
         SESSION_COOKIE_SAMESITE="Lax",  # 다른 사이트에서 보낸 요청에는 쿠키를 붙이지 않게
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
@@ -67,6 +62,7 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     )
     if config:
         app.config.update(config)
+    app.config["ITEM_UPLOAD_DIR"] = str(Path(app.config["ITEM_UPLOAD_DIR"]).expanduser().resolve())
 
     db_fields = ("DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD")
     if any(app.config[field] for field in db_fields):
@@ -89,27 +85,28 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         )
 
         from .repositories.mysql_route_repository import MySQLRouteRepository
+        from .repositories.mysql_item_repository import MySQLItemRepository
 
         route_repository = MySQLRouteRepository(user_repository.settings)
+        item_repository = MySQLItemRepository(user_repository.settings)
+        found_item_repository = item_repository
     else:
         user_repository = MemoryUserRepository()
         route_repository = MemoryRouteRepository()
+        item_repository = None
+        found_item_repository = MemoryFoundItemRepository(
+            SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
+        )
         if app.config["SEED_TEST_USERS"]:
             user_repository.seed_test_users()
 
     app.extensions["auth_service"] = AuthService(user_repository)
     app.extensions["route_service"] = RouteService(route_repository)
-    app.extensions["found_item_repository"] = MemoryFoundItemRepository(
-        SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
-    )
+    app.extensions["found_item_repository"] = found_item_repository
 
-    from .repositories.public_item_repository import PublicItemRepository
-    from .services.public_items.service import PublicItemService
-    public_repository = PublicItemRepository(
-        app.config['PUBLIC_ITEMS_SQLITE_PATH'], user_repository.settings if app.config['DB_HOST'] else None)
-    app.extensions['public_item_service'] = PublicItemService(public_repository, app.config)
-    from .services.public_items.commands import register_commands
-    register_commands(app)
+    from .services.item_service import ItemService
+
+    app.extensions["item_service"] = ItemService(item_repository, Path(app.config["ITEM_UPLOAD_DIR"]))
 
     from .routes.auth import bp as auth_bp
     from .routes.items import bp as items_bp
