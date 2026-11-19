@@ -9,6 +9,11 @@
   <link rel="stylesheet" href="../../static/css/components.css">
   <link rel="stylesheet" href="../../static/css/components/item-filters.css">
   <link rel="stylesheet" href="../../static/css/pages/search.css">
+  <script src="../../static/js/common.js" defer></script>
+  <script src="../../static/js/api/auth.js" defer></script>
+  <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/api/items.js" defer></script>
+  <script src="../../static/js/pages/search.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
@@ -96,91 +101,34 @@
       <section class="search-results" aria-labelledby="search-results-title">
         <div class="search-results-summary">
           <div class="search-results-heading">
-            <h2 id="search-results-title">‘검정 지갑’ 검색 결과 <span>6건</span></h2>
+            <h2 id="search-results-title"><span data-search-title>검색 결과</span> <span data-search-count></span></h2>
             <span class="search-sort">날짜 최신순 <img src="../../static/icons/search-sort.svg" alt="" width="16" height="16"></span>
           </div>
-          <p><img src="../../static/icons/search-info.svg" alt="" width="16" height="16"> 아래 물품·사진·보관처는 화면 안내를 위한 예시이며, 실제 습득·보관 여부를 나타내지 않습니다.</p>
+          <p data-search-status role="status">물건을 찾고 있어요. 잠시만 기다려 주세요.</p>
         </div>
-          <ul class="search-grid">
+          <ul class="search-grid" data-search-list aria-label="검색 결과 목록"></ul>
+          <section class="search-empty-card" data-search-empty hidden aria-labelledby="search-empty-title">
+            <div class="search-empty-icon"><img src="../../static/icons/search-empty.svg" alt="" width="34" height="34"></div>
+            <div class="search-empty-message">
+              <h3 id="search-empty-title">검색 조건에 맞는 물건을 찾지 못했어요</h3>
+              <p>아직 등록되지 않았거나, 다른 이름으로 등록되어 있을 수 있어요. 검색어와 조건을 조금 바꿔 다시 찾아보세요.</p>
+            </div>
+          </section>
+          <template id="search-card-template">
             <li class="search-card">
-              <img class="search-photo" src="../../static/images/search-wallet-fold.png" alt="">
+              <div class="search-photo search-photo-fallback"><img src="../../static/icons/list-no-photo.svg" alt="">사진 미등록</div>
               <div class="search-card-body">
-                <p class="search-category">습득물 · 지갑</p>
-                <h3>검정 가죽 반지갑</h3>
+                <p class="search-category" data-field="category"></p>
+                <h3 data-field="title"></h3>
                 <div class="search-card-meta">
-                  <p>숭실대입구역 · 7호선 대합실</p>
-                  <p>습득일 <time datetime="2026-11-02">2026.11.02</time></p>
+                  <p data-field="region"></p>
+                  <p>습득일 <time data-field="foundAt"></time></p>
                 </div>
-                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · 숭실대입구역 고객안전실</p>
+                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · <span data-field="placeName"></span></p>
                 <div class="search-card-detail">상세 정보 확인 <img src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
               </div>
             </li>
-            <li class="search-card">
-              <img class="search-photo" src="../../static/images/search-wallet-card.png" alt="">
-              <div class="search-card-body">
-                <p class="search-category">습득물 · 지갑</p>
-                <h3>검정 카드지갑</h3>
-                <div class="search-card-meta">
-                  <p>상도동 · 상도근린공원 벤치</p>
-                  <p>습득일 <time datetime="2026-11-01">2026.11.01</time></p>
-                </div>
-                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · 상도지구대</p>
-                <div class="search-card-detail">상세 정보 확인 <img src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
-              </div>
-            </li>
-            <li class="search-card">
-              <img class="search-photo" src="../../static/images/search-wallet-zip.png" alt="">
-              <div class="search-card-body">
-                <p class="search-category">습득물 · 지갑</p>
-                <h3>검정 지퍼형 지갑</h3>
-                <div class="search-card-meta">
-                  <p>사당역 · 4호선 승강장</p>
-                  <p>습득일 <time datetime="2026-10-30">2026.10.30</time></p>
-                </div>
-                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · 사당역 고객안전실</p>
-                <div class="search-card-detail">상세 정보 확인 <img src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
-              </div>
-            </li>
-            <li class="search-card">
-              <img class="search-photo" src="../../static/images/search-wallet-long.png" alt="">
-              <div class="search-card-body">
-                <p class="search-category">습득물 · 지갑</p>
-                <h3>검정 가죽 장지갑</h3>
-                <div class="search-card-meta">
-                  <p>흑석동 · 중앙대학교 정문 앞</p>
-                  <p>습득일 <time datetime="2026-10-28">2026.10.28</time></p>
-                </div>
-                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · 흑석지구대</p>
-                <div class="search-card-detail">상세 정보 확인 <img src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
-              </div>
-            </li>
-            <li class="search-card">
-              <img class="search-photo" src="../../static/images/search-wallet-snap.png" alt="">
-              <div class="search-card-body">
-                <p class="search-category">습득물 · 지갑</p>
-                <h3>검정 똑딱이 반지갑</h3>
-                <div class="search-card-meta">
-                  <p>이수역 · 7호선 개찰구 인근</p>
-                  <p>습득일 <time datetime="2026-10-25">2026.10.25</time></p>
-                </div>
-                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · 이수역 고객안전실</p>
-                <div class="search-card-detail">상세 정보 확인 <img src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
-              </div>
-            </li>
-            <li class="search-card">
-              <img class="search-photo" src="../../static/images/search-wallet-fabric.png" alt="">
-              <div class="search-card-body">
-                <p class="search-category">습득물 · 지갑</p>
-                <h3>검정 패브릭 지갑</h3>
-                <div class="search-card-meta">
-                  <p>노량진동 · 노량진역 버스정류장</p>
-                  <p>습득일 <time datetime="2026-10-22">2026.10.22</time></p>
-                </div>
-                <p class="search-storage"><img src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> 보관처 · 노량진지구대</p>
-                <div class="search-card-detail">상세 정보 확인 <img src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
-              </div>
-            </li>
-          </ul>
+          </template>
       </section>
       <section class="search-register" aria-labelledby="search-register-title">
         <div class="search-register-icon"><img src="../../static/icons/search-register.svg" alt="" width="26" height="26"></div>
@@ -205,12 +153,5 @@
     </nav>
   </div>
 </footer>
-  <script>
-    // 홈에서 넘어온 검색어(?keyword=)를 검색창에 채운다.
-    (function () {
-      var keyword = new URLSearchParams(location.search).get("keyword");
-      if (keyword) document.querySelector('.search-box input[name="keyword"]').value = keyword;
-    })();
-  </script>
 </body>
 </html>

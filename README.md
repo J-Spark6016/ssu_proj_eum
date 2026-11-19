@@ -32,7 +32,27 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 | 분실물 등록 | [등록](http://127.0.0.1:5001/app/templates/items/register-lost.html) | [등록](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost.html) |
 | 분실물 등록 완료 | [완료](http://127.0.0.1:5001/app/templates/items/register-lost-complete.html) | [완료](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost-complete.html) |
 
-등록 버튼은 화면 확인용으로 완료 페이지를 엽니다. 입력값과 사진은 전송하거나 저장하지 않습니다.
+등록 버튼을 누르면 입력값과 사진을 서버에 저장하고(로그인 필요) 완료 페이지에 등록 번호와 대표 사진을 보여 줍니다.
+DB를 설정하지 않으면 메모리에 저장되어 서버를 끄면 사라집니다.
+
+### 분실물·습득물 등록 구조
+
+```text
+items-register.js (화면) → static/js/api/items.js → routes/items.py (POST /api/items/found, /api/items/lost)
+                                                  → services/item_registration.py (입력값 검증)
+                                                  → found_item_repository / lost_item_repository (+ item_photos)
+```
+
+- **로그인한 회원만** 등록할 수 있습니다. 등록한 회원 id(`user_id`)를 함께 저장해 나중에 수정·반환 완료 처리에 씁니다.
+- 필드 이름은 화면 input의 `name`과 같습니다. 서버 검증에 걸리면 `{ code: "INVALID_FIELD", field: "<input id>", message }`를 돌려주고,
+  화면은 해당 칸 아래(`#<id>-error`)에 문구를 보여 줍니다.
+- **사진**: 브라우저에서 긴 변 1280px JPEG로 줄여서 보냅니다(업로드 용량 감소 + 사진 속 GPS 등 메타데이터 제거).
+  서버는 파일 앞부분으로 JPG/PNG인지 확인하고 `item_photos` 테이블에 저장합니다. 배포 서버 디스크는 재배포 시 지워질 수 있어 DB에 둡니다.
+  사진 주소: `GET /api/items/photos/<id>`
+- **좌표**: 상세 장소를 입력하면 브라우저에서 Google Geocoder로 좌표를 구해 `lat`/`lng`로 함께 보냅니다.
+  실패하면(키에 Geocoding API가 꺼져 있는 경우 등) 좌표 없이 저장되며, 이때는 목록·검색에는 나오지만 지도 핀·경로 매칭에서는 빠집니다.
+- **연락처**(이름·전화·이메일, 공개 여부)는 DB에만 저장하고 공개 API 응답에는 넣지 않습니다.
+- 목록 API(`GET /api/items`)는 `type=lost`면 분실물, 비우면 습득·분실을 날짜 최신순으로 합쳐서 돌려줍니다.
 
 ## 로그인 구조
 
@@ -73,14 +93,16 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 | `POST /api/routes/matches` `{radius, paths, activities, visits}` | 저장하지 않은 경로 주변 습득물 | 불필요 |
 
 - 주변 습득물 조건: 경로(선·방문 지점)에서 반경 이내이고, **사용자가 그 근처를 지나간 뒤에 습득된** 물건.
-- 습득물은 아직 **임시 샘플 데이터**입니다(`found_item_repository.py`의 `SAMPLE_ITEMS`, `.env`의 `SEED_SAMPLE_ITEMS=0`으로 끔).
-  `found_items` 테이블 구성이 정해지면 `FoundItemRepository`의 MySQL 구현을 추가해 `app/__init__.py`에서 교체합니다.
+- DB 없이 실행하면 습득물은 **임시 샘플 데이터**로 시작합니다(`found_item_repository.py`의 `SAMPLE_ITEMS`, `.env`의 `SEED_SAMPLE_ITEMS=0`으로 끔).
+  DB를 연결하면 `found_items` 테이블을 씁니다.
 - 지도는 Google Maps JavaScript API를 씁니다. 키는 `static/js/config.js`에 설정하고, Google Cloud Console에서 HTTP 리퍼러 제한을 겁니다.
 
 ## MySQL 연결
 
 1. Enzonic Databases의 **Connect** 화면에서 호스트, 포트, DB 이름, 사용자명, 비밀번호를 확인합니다.
-2. 연결할 DB에 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 한 번 실행해 `users`, `user_routes` 테이블을 생성합니다.
+2. 연결할 DB에 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 한 번 실행해 `users`, `user_routes`, `found_items`, `lost_items`, `item_photos` 테이블을 생성합니다.
+   **이미 테이블을 만든 DB**라면 [`scripts/migrate_002_found_items_region.sql`](scripts/migrate_002_found_items_region.sql)(안 했다면)과
+   [`scripts/migrate_003_item_registration.sql`](scripts/migrate_003_item_registration.sql)을 순서대로 한 번씩 실행합니다. 등록 기능은 003 실행 후에 동작합니다.
 3. 로컬 `.env` 또는 배포 환경의 환경변수에 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`를 설정하고 `SECRET_KEY`에 임의 문자열을 지정합니다. DB 연결에는 TLS와 서버 인증서 검증을 사용합니다. 별도 CA 인증서가 필요한 환경에서는 `DB_SSL_CA`에 PEM 파일 경로를 설정합니다.
 4. 앱을 실행하고 테스트 계정으로 가입합니다. 앱을 다시 실행한 뒤 같은 계정으로 로그인하면 DB 저장을 확인할 수 있습니다. 자동 생성되는 개발용 계정은 메모리 저장소에서만 제공됩니다.
 
@@ -104,10 +126,15 @@ ssu_proj_eum/
 │  │  └─ pages.py                 # 계정·안내 라우트 설명
 │  ├─ repositories/
 │  │  ├─ user_repository.py       # 사용자 저장소 인터페이스와 메모리 구현
-│  │  └─ mysql_user_repository.py # MySQL 사용자 저장소
+│  │  ├─ mysql_user_repository.py # MySQL 사용자 저장소
+│  │  ├─ found_item_repository.py # 습득물 저장소 인터페이스·메모리 구현·샘플 데이터
+│  │  ├─ lost_item_repository.py  # 분실물 저장소 인터페이스·메모리 구현
+│  │  ├─ item_photo_repository.py # 분실·습득물 사진 저장소
+│  │  └─ mysql_*_repository.py    # 각 저장소의 MySQL 구현
 │  ├─ services/
 │  │  ├─ __init__.py              # 서비스 패키지 설명
-│  │  └─ auth_service.py          # 로그인·비밀번호 확인 로직
+│  │  ├─ auth_service.py          # 로그인·비밀번호 확인 로직
+│  │  └─ item_registration.py     # 분실·습득물 등록 입력값 검증
 │  ├─ templates/                  # Flask에서 제공하는 독립 HTML 화면
 │  │  ├─ base.html                # [메모] 이전 공통 레이아웃 자리
 │  │  ├─ placeholder.html         # [메모] 준비 중 화면 작성 안내

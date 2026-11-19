@@ -92,3 +92,7 @@
   .search-register { flex-wrap: wrap; gap: 16px; padding: 20px; }
   .search-register-copy { flex-basis: calc(100% - 68px); }
 }
+
+/* 사진이 없는 습득물 카드 */
+.search-photo-fallback { display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--color-bg); color: var(--color-muted); font-size: 14px; }
+[data-search-list]:empty { display: none; }

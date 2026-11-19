@@ -12,6 +12,7 @@
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/pages/items-register-complete.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
@@ -47,7 +48,7 @@
       <h1>분실물 등록이 완료되었어요</h1>
       <p>잃어버린 물건의 정보가 등록되었습니다.<br>주변에 등록된 습득물도 살펴보며 소중한 물건을 찾아보세요.</p>
     </div>
-    <!-- 등록 API 연동 후 실제 응답으로 채우고 영역을 표시합니다. -->
+    <!-- 등록 직후 items-register.js가 남긴 등록 결과로 채웁니다. (items-register-complete.js) -->
     <section id="registration-result" aria-label="등록 정보" hidden>
       <img id="registered-photo" alt="등록한 물건 사진" hidden>
       <p id="registered-item-name"></p>

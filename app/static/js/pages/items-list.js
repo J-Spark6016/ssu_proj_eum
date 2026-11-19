@@ -70,9 +70,12 @@ function toCardItem(apiItem) {
     type: apiItem.type,
     name: apiItem.title,
     category: apiItem.category,
-    foundDate: apiItem.foundAt.slice(0, 10).replaceAll('-', '.'),
+    foundDate: (apiItem.lostAt ?? apiItem.foundAt).slice(0, 10).replaceAll('-', '.'),
     storagePlace: apiItem.placeName,
+    // 분실물은 상세 장소를 비워 둘 수 있으므로 지역으로 대신 보여 줍니다.
+    lostPlace: apiItem.placeName || [apiItem.province, apiItem.district].filter(Boolean).join(' '),
     foundPlace: [apiItem.province, apiItem.district].filter(Boolean).join(' '),
+    photo: apiItem.photoUrl,
   };
 }
 

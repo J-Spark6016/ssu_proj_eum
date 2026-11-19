@@ -157,3 +157,14 @@
   .register-bottom .button { min-width: 0; flex: 1 1 auto; }
   .register-complete > .container { padding-block: 40px; }
 }
+
+/* 등록 API 연동 (items-register.js) */
+.register-page [aria-invalid="true"] { border-color: #a12625; }
+.register-submit:disabled { opacity: 0.6; cursor: progress; }
+.register-form-error { margin-top: 16px; }
+.register-form-error a, .register-login-notice a { color: inherit; font-weight: 700; text-decoration: underline; }
+.register-login-notice { margin-bottom: 24px; padding: 14px 18px; border-radius: var(--radius-card); background: var(--color-surface); }
+#registration-result { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 32px; text-align: center; }
+#registration-result img { width: 160px; height: 160px; border-radius: var(--radius-card); object-fit: cover; }
+#registered-item-name { font-size: 20px; font-weight: 700; }
+#registration-number { color: var(--color-muted); }

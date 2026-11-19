@@ -12,6 +12,8 @@ from pathlib import Path
 from flask import Flask, abort, redirect, send_from_directory
 
 from .repositories.found_item_repository import MemoryFoundItemRepository, SAMPLE_ITEMS
+from .repositories.item_photo_repository import MemoryItemPhotoRepository
+from .repositories.lost_item_repository import MemoryLostItemRepository
 from .repositories.route_repository import MemoryRouteRepository
 from .repositories.user_repository import MemoryUserRepository
 from .services.auth_service import AuthService
@@ -119,18 +121,29 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         from .repositories.mysql_found_item_repository import MySQLFoundItemRepository
 
         found_item_repository = MySQLFoundItemRepository(user_repository.settings)
+
+        from .repositories.mysql_item_photo_repository import MySQLItemPhotoRepository
+        from .repositories.mysql_lost_item_repository import MySQLLostItemRepository
+
+        lost_item_repository = MySQLLostItemRepository(user_repository.settings)
+        item_photo_repository = MySQLItemPhotoRepository(user_repository.settings)
     else:
         user_repository = MemoryUserRepository()
         route_repository = MemoryRouteRepository()
         if app.config["SEED_TEST_USERS"]:
             user_repository.seed_test_users()
+        # 메모리 저장소의 사진은 습득물·분실물이 한 곳(item_photo_repository)에 함께 둡니다.
+        item_photo_repository = MemoryItemPhotoRepository()
         found_item_repository = MemoryFoundItemRepository(
-            SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
+            SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else [], item_photo_repository
         )
+        lost_item_repository = MemoryLostItemRepository(item_photo_repository)
 
     app.extensions["auth_service"] = AuthService(user_repository)
     app.extensions["route_service"] = RouteService(route_repository)
     app.extensions["found_item_repository"] = found_item_repository
+    app.extensions["lost_item_repository"] = lost_item_repository
+    app.extensions["item_photo_repository"] = item_photo_repository
 
     _setup_public_items(app, user_repository)
 

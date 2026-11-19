@@ -1,13 +1,15 @@
-"""습득물 저장소 인터페이스와 임시 샘플 데이터.
+"""습득물 저장소 인터페이스, 메모리 구현과 샘플 데이터.
 
-found_items 테이블 구성이 팀 협의로 정해지기 전까지 화면·매칭 개발을 위한 가짜 데이터입니다.
-협의가 끝나면 MySQL 구현(MySQLFoundItemRepository)을 추가하고 app/__init__.py에서 교체하세요.
+MySQL 구현은 mysql_found_item_repository.py에 있습니다. (DB_HOST 등을 설정하면 그쪽을 씁니다)
+SAMPLE_ITEMS는 DB 없이 화면·매칭을 확인하기 위한 가짜 데이터입니다.
 """
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+
+from .item_photo_repository import MemoryItemPhotoRepository, Photo, photo_url
 
 KST = timezone(timedelta(hours=9))
 
@@ -19,15 +21,23 @@ class FoundItem:
     category: str     # 종류
     status: str       # 보관 상태
     place_name: str   # 보관 장소
-    lat: float
-    lng: float
+    lat: float | None   # 습득 위치. 등록 시 주소를 좌표로 바꾸지 못했으면 None (지도·경로 매칭에서 빠짐)
+    lng: float | None
     found_at: datetime  # 습득 일시
     province: str = ""  # 시·도 (예: 서울특별시)
     district: str = ""  # 시·군·구 (예: 동작구)
+    has_time: bool = True     # False면 습득 시간을 몰라 found_at의 시각(00:00)은 의미 없음
+    found_place: str = ""     # 습득한 상세 장소 (보관 장소와 다를 수 있음)
+    description: str = ""     # 물건의 특징
+    photo_id: int | None = None  # 대표 사진
 
     @property
     def found_at_ms(self) -> int:
         return int(self.found_at.timestamp() * 1000)
+
+    @property
+    def occurred_at(self) -> datetime:
+        return self.found_at
 
     def to_public_dict(self) -> dict:
         return {
@@ -42,7 +52,36 @@ class FoundItem:
             "lng": self.lng,
             "foundAt": self.found_at.isoformat(timespec="minutes"),
             "foundAtMs": self.found_at_ms,
+            "hasTime": self.has_time,
+            "foundPlace": self.found_place,
+            "photoUrl": photo_url(self.photo_id),
         }
+
+
+@dataclass
+class NewFoundItem:
+    """등록 화면에서 받은 습득물. 연락처는 저장만 하고 공개 API로는 내보내지 않습니다."""
+    title: str
+    category: str
+    description: str
+    found_at: datetime
+    has_time: bool
+    province: str
+    district: str
+    found_place: str
+    custody: str          # self 직접 보관 / institution 기관에 맡김
+    storage_place: str    # 현재 보관 장소 → found_items.place_name
+    contact_name: str
+    contact_phone: str
+    contact_email: str
+    contact_public: bool
+    lat: float | None = None
+    lng: float | None = None
+    user_id: int | None = None
+
+    @property
+    def status(self) -> str:
+        return "기관 보관" if self.custody == "institution" else "보관중"
 
 
 class FoundItemRepository(ABC):
@@ -58,6 +97,10 @@ class FoundItemRepository(ABC):
     def regions(self) -> list[tuple[str, str]]:
         """등록된 습득물에 있는 (시·도, 시·군·구) 조합. 필터 선택지를 채우는 데 씁니다."""
 
+    @abstractmethod
+    def create(self, new: NewFoundItem, photos: list[Photo]) -> FoundItem:
+        """습득물과 사진을 함께 저장하고 저장된 습득물을 돌려줍니다."""
+
 
 @dataclass
 class ItemFilters:
@@ -67,11 +110,19 @@ class ItemFilters:
     category: str = ""
     start: date | None = None
     end: date | None = None
+    keyword: str = ""  # 띄어쓰기로 나눈 단어가 모두 물품명·분류·보관 장소 중 어딘가에 있어야 함
     limit: int = 200
 
-    def matches(self, item: FoundItem) -> bool:
-        day = item.found_at.astimezone(KST).date()
+    @property
+    def words(self) -> list[str]:
+        return self.keyword.split()[:5]
+
+    def matches(self, item) -> bool:
+        """item: FoundItem 또는 LostItem (occurred_at = 습득·분실 일시)"""
+        day = item.occurred_at.astimezone(KST).date()
+        text = f"{item.title} {item.category} {item.place_name}".lower()
         return (
+            all(word.lower() in text for word in self.words) and
             (not self.province or item.province == self.province)
             and (not self.district or item.district == self.district)
             and (not self.category or item.category == self.category)
@@ -108,11 +159,30 @@ for _item in SAMPLE_ITEMS:
 
 
 class MemoryFoundItemRepository(FoundItemRepository):
-    def __init__(self, items: list[FoundItem] | None = None) -> None:
+    def __init__(self, items: list[FoundItem] | None = None, photos: MemoryItemPhotoRepository | None = None) -> None:
         self._items = list(items if items is not None else [])
+        self._photos = photos or MemoryItemPhotoRepository()
+        self._next_id = max((i.id for i in self._items), default=0) + 1
+        # 테스트 확인용: id → (이름, 전화, 이메일, 공개 여부, 등록한 회원 id)
+        self.contacts: dict[int, tuple] = {}
 
     def list_in_bbox(self, min_lat, max_lat, min_lng, max_lng) -> list[FoundItem]:
-        return [i for i in self._items if min_lat <= i.lat <= max_lat and min_lng <= i.lng <= max_lng]
+        return [i for i in self._items if i.lat is not None and i.lng is not None
+                and min_lat <= i.lat <= max_lat and min_lng <= i.lng <= max_lng]
+
+    def create(self, new: NewFoundItem, photos: list[Photo]) -> FoundItem:
+        item_id, self._next_id = self._next_id, self._next_id + 1
+        photo_ids = self._photos.add("found", item_id, photos)
+        item = FoundItem(
+            id=item_id, title=new.title, category=new.category, status=new.status,
+            place_name=new.storage_place, lat=new.lat, lng=new.lng, found_at=new.found_at,
+            province=new.province, district=new.district, has_time=new.has_time,
+            found_place=new.found_place, description=new.description,
+            photo_id=photo_ids[0] if photo_ids else None,
+        )
+        self._items.append(item)
+        self.contacts[item_id] = (new.contact_name, new.contact_phone, new.contact_email, new.contact_public, new.user_id)
+        return item
 
     def search(self, filters: ItemFilters) -> list[FoundItem]:
         found = [i for i in self._items if filters.matches(i)]

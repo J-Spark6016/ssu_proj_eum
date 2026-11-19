@@ -113,3 +113,18 @@ def test_filter_options(client):
     data = client.get("/api/items/filters").get_json()
     assert data["regions"] == {"서울특별시": ["강남구", "동작구", "마포구"]}
     assert "지갑" in data["categories"]
+
+
+# ── 검색어 (keyword) ────────────────────────────────────────
+
+def test_keyword_matches_every_word_in_title_category_or_place(client):
+    assert set(titles(search(client, keyword="검정 지갑"))) == {"검정 가죽 지갑"}
+    assert set(titles(search(client, keyword="지갑"))) == {"검정 가죽 지갑", "학생증이 든 카드지갑"}
+    assert "에어팟 프로 케이스" in titles(search(client, keyword="숭실대"))   # 보관 장소로 검색
+    assert set(titles(search(client, keyword="우산"))) == {"파란색 장우산"}   # 분류로 검색
+    assert titles(search(client, keyword="없는물건")) == []
+
+
+def test_keyword_combines_with_filters_and_rejects_long_input(client):
+    assert titles(search(client, keyword="지갑", startDate="2026-11-11")) == ["학생증이 든 카드지갑"]
+    assert search(client, keyword="가" * 51).status_code == 400
