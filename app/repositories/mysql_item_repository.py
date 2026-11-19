@@ -3,14 +3,32 @@ from contextlib import contextmanager
 from datetime import datetime, time
 
 import mysql.connector
-from mysql.connector.errors import IntegrityError
+from mysql.connector.errors import ConnectionTimeoutError, IntegrityError, ReadTimeoutError, WriteTimeoutError
 
-from .found_item_repository import FoundItem, FoundItemRepository, KST
+from .found_item_repository import FoundItem, FoundItemRepository, ItemFilters, KST
+
+
+_SELECT = (
+    "SELECT id, title, category, status, place_name, lat, lng, found_at, province, district, report_type "
+    "FROM found_items"
+)
+
+
+def _to_item(row: dict) -> FoundItem:
+    return FoundItem(
+        id=row["id"], title=row["title"], category=row["category"], status=row["status"],
+        place_name=row["place_name"],
+        lat=float(row["lat"]) if row["lat"] is not None else None,
+        lng=float(row["lng"]) if row["lng"] is not None else None,
+        found_at=row["found_at"].replace(tzinfo=KST),
+        province=row["province"], district=row["district"], report_type=row["report_type"],
+    )
 
 
 class ItemRepositoryError(Exception):
-    def __init__(self, *, outcome_unknown=False):
+    def __init__(self, *, outcome_unknown=False, timed_out=False):
         self.outcome_unknown = outcome_unknown
+        self.timed_out = timed_out
 
 
 class MySQLItemRepository(FoundItemRepository):
@@ -22,8 +40,15 @@ class MySQLItemRepository(FoundItemRepository):
         try:
             with mysql.connector.connect(**self._settings) as connection:
                 yield connection
+        except (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError) as error:
+            raise ItemRepositoryError(timed_out=True) from error
         except mysql.connector.Error as error:
             raise ItemRepositoryError() from error
+
+    def _query(self, sql: str, params: tuple = ()) -> list[dict]:
+        with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
+            cursor.execute(sql, params)
+            return cursor.fetchall()
 
     def _find(self, user_id, column, value):
         # column은 아래 두 메서드의 고정 값만 사용합니다.
@@ -47,21 +72,37 @@ class MySQLItemRepository(FoundItemRepository):
     def find_submission(self, user_id, submission_key):
         return self._find(user_id, "submission_key", submission_key)
 
-    def list_in_bbox(self, min_lat, max_lat, min_lng, max_lng):
-        with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
-            cursor.execute(
-                "SELECT id, title, category, status, place_name, lat, lng, found_at, province, district "
-                "FROM found_items WHERE report_type = 'found' "
-                "AND status NOT IN ('resolved', '반환완료') "
-                "AND lat BETWEEN %s AND %s AND lng BETWEEN %s AND %s",
-                (min_lat, max_lat, min_lng, max_lng),
-            )
-            return [FoundItem(
-                id=row["id"], title=row["title"], category=row["category"], status=row["status"],
-                place_name=row["place_name"], lat=float(row["lat"]), lng=float(row["lng"]),
-                found_at=row["found_at"].replace(tzinfo=KST),
-                province=row["province"], district=row["district"],
-            ) for row in cursor.fetchall()]
+    def list_in_bbox(self, min_lat, max_lat, min_lng, max_lng) -> list[FoundItem]:
+        rows = self._query(
+            f"{_SELECT} WHERE report_type = 'found' AND status NOT IN ('resolved', '반환완료') "
+            "AND lat BETWEEN %s AND %s AND lng BETWEEN %s AND %s",
+            (min_lat, max_lat, min_lng, max_lng),
+        )
+        return [_to_item(row) for row in rows]
+
+    def search(self, filters: ItemFilters) -> list[FoundItem]:
+        where, params = [], []
+        for column, value in (("province", filters.province), ("district", filters.district),
+                              ("category", filters.category), ("report_type", filters.report_type)):
+            if value:
+                where.append(f"{column} = %s")
+                params.append(value)
+        if filters.start is not None:
+            where.append("found_at >= %s")
+            params.append(datetime.combine(filters.start, time.min))
+        if filters.end is not None:
+            where.append("found_at <= %s")
+            params.append(datetime.combine(filters.end, time.max))
+        sql = f"{_SELECT} WHERE {' AND '.join(where)}" if where else _SELECT
+        sql += " ORDER BY found_at DESC, id DESC LIMIT %s"
+        params.append(filters.limit)
+        return [_to_item(row) for row in self._query(sql, tuple(params))]
+
+    def regions(self) -> list[tuple[str, str]]:
+        rows = self._query(
+            "SELECT DISTINCT province, district FROM found_items WHERE province <> '' ORDER BY province, district"
+        )
+        return [(row["province"], row["district"]) for row in rows]
 
     def create(self, user_id, data, photo_urls):
         columns = (
@@ -107,4 +148,4 @@ class MySQLItemRepository(FoundItemRepository):
                 return {"id": item_id, "title": data["title"], "reportType": data["report_type"],
                         "occurredDate": data["occurred_date"].isoformat(), "photoUrls": photo_urls}
         except ItemRepositoryError as error:
-            raise ItemRepositoryError(outcome_unknown=commit_started) from error
+            raise ItemRepositoryError(outcome_unknown=commit_started, timed_out=error.timed_out) from error

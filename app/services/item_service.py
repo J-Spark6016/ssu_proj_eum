@@ -14,7 +14,7 @@ from ..repositories.mysql_item_repository import ItemRepositoryError
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 MAX_PHOTOS = 5
-CATEGORIES = {"지갑", "휴대폰", "이어폰", "가방", "우산", "의류", "기타"}
+CATEGORIES = ("지갑", "휴대폰", "이어폰", "가방", "우산", "의류", "기타")
 PROVINCES = {"서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시",
              "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도",
              "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"}

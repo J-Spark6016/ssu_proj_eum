@@ -47,7 +47,7 @@
         <div class="search-box" role="search" aria-label="통합 분실물 검색">
           <label class="search-field">
             <img src="../../static/icons/search-input.svg" alt="" width="22" height="22">
-            <input type="search" name="keyword" value="검정 지갑" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?">
+            <input type="search" name="keyword" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?">
           </label>
           <button class="button search-action" type="button" disabled>다시 검색 <span aria-hidden="true">→</span></button>
         </div>
@@ -205,5 +205,12 @@
     </nav>
   </div>
 </footer>
+  <script>
+    // 홈에서 넘어온 검색어(?keyword=)를 검색창에 채운다.
+    (function () {
+      var keyword = new URLSearchParams(location.search).get("keyword");
+      if (keyword) document.querySelector('.search-box input[name="keyword"]').value = keyword;
+    })();
+  </script>
 </body>
 </html>

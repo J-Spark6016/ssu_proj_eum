@@ -69,6 +69,17 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
         )
         assert retry.get_json()["item"] == item
         assert repo.find(999999999, item["id"]) is None
+
+        public = app.test_client().get("/api/items", query_string={
+            "type": report_type, "province": "서울특별시", "district": "동작구", "category": "지갑",
+            "startDate": "2026-11-19", "endDate": "2026-11-19",
+        })
+        assert public.status_code == 200, public.get_json()
+        listed = public.get_json()["items"]
+        assert all(entry["type"] == report_type for entry in listed)
+        report = next(entry for entry in listed if entry["id"] == item["id"])
+        assert report["lat"] is None and report["lng"] is None
+        assert "contactPhone" not in report and "contact_phone" not in report
         with mysql.connector.connect(**repo._settings) as connection, connection.cursor(dictionary=True) as cursor:
             cursor.execute("SELECT report_type, user_id, occurred_time, lat, lng FROM found_items WHERE id = %s", (item["id"],))
             row = cursor.fetchone()
@@ -78,6 +89,11 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
                            (37.00123, 126.00123, item["id"], user.id))
             connection.commit()
         saved[report_type] = item["id"]
+
+    listing = client.get("/api/items").get_json()["items"]
+    assert set(saved.values()) <= {item["id"] for item in listing}
+    regions = client.get("/api/items/filters").get_json()["regions"]
+    assert "동작구" in regions["서울특별시"]
 
     response = client.get("/api/items/nearby?lat=37.00123&lng=126.00123&radius=50")
     assert response.status_code == 200

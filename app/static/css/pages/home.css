@@ -10,6 +10,7 @@
 .home-search .button { flex: none; }
 .home-explore .button, .home-search .button { gap: 8px; cursor: default; white-space: nowrap; }
 .home-explore .button:hover, .home-search .button:hover { filter: none; }
+.home-search .button { cursor: pointer; }
 .home-keywords { display: flex; align-items: baseline; flex-wrap: wrap; gap: 24px; font-size: 15px; font-weight: 500; }
 .home-keywords > p { color: var(--color-muted); }
 .home-keywords ul { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; padding: 0; list-style: none; color: var(--color-primary); }

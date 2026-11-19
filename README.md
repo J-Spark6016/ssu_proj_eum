@@ -36,7 +36,8 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 로그인 후 등록하면 `POST /api/items`가 `found_items`와 `item_photos`에 함께 저장합니다.
 기존 습득물과 분실·습득 신고를 같은 테이블에 저장하고 `report_type`으로 구분합니다.
 기존 습득물의 번호·좌표·보관 장소·습득 일시는 유지하며, 기존 행의 `user_id`는 NULL입니다.
-새 신고는 로그인한 회원의 `user_id`를 저장합니다. 주변 검색과 이동 경로 매칭도 같은 DB를 조회합니다.
+새 신고는 로그인한 회원의 `user_id`를 저장합니다. 목록에서는 분실·습득 신고를 모두 검색할 수 있습니다.
+내 주변 검색과 이동 경로 매칭은 같은 DB에서 좌표가 있는 습득물을 조회합니다.
 완료 화면의 `?id=`로 `GET /api/items/<id>`를 호출해 작성자의 등록 번호·물품명·사진을 확인합니다.
 사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 파일은 로컬 `instance/item-photos/`에,
 DB에는 `/api/items/photos/...` 경로를 저장합니다. 다른 서버에서는 해당 파일 저장소도 공유해야 합니다.
@@ -118,6 +119,7 @@ PC를 재시작한 뒤에는 `.\.venv\Scripts\python.exe -m scripts.setup_local_
 그 데이터베이스에서 [`scripts/mysql_schema.sql`](scripts/mysql_schema.sql)을 실행합니다.
 예를 들어 MySQL 클라이언트에서 `USE eum_dev;`를 실행한 다음 프로젝트 폴더를 기준으로
 `SOURCE scripts/mysql_schema.sql;`을 실행하면 됩니다.
+지도와 목록의 예시 데이터가 필요하면 새 로컬 DB에서 `SOURCE scripts/seed_found_items.sql;`을 한 번 실행합니다.
 앱 계정에는 `eum_dev`의 조회·등록·수정·삭제 권한을 주고, `.env.example`을 복사해 만든 `.env`에
 해당 계정과 TLS 인증서에 맞는 접속 주소, CA 경로, 임의의 `SECRET_KEY`를 입력합니다.
 

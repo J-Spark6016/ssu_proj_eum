@@ -1,25 +1,32 @@
 """분실·습득물 API (/api/items). 등록 및 등록 확인은 로그인이 필요합니다.
 
   GET /api/items/nearby?lat=&lng=&radius=  내 위치 주변 습득물 (반경 50~2000m, 기본 300m)
-      → { radius, items: [{id, title, category, status, placeName, lat, lng, foundAt, foundAtMs, distanceM}] }
-
-실패 응답: { "code", "message" }
+      → { radius, items: [{id, title, category, status, placeName, province, district, lat, lng, foundAt, foundAtMs, distanceM}] }
+  GET /api/items?type=&province=&district=&category=&startDate=&endDate=   목록 화면 검색 (발생일 최신순, 최대 200건)
+      → { items: [...] }   type: "" 전체 / "found" 습득물 / "lost" 분실물
+  GET /api/items/filters  필터 선택지 → { regions: {시·도: [시·군·구, ...]}, categories: [...] }
   POST /api/items                        multipart 등록 → 201 {item}
   GET /api/items/<id>                    작성자의 등록 확인 → {item}
   GET /api/items/photos/<filename>       업로드 사진
+
+실패 응답: { "code", "message" }
 """
 import math
 import re
+from datetime import date
 
 from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory, session
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from ..services.match_service import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M, match_items
-from ..services.item_service import ItemError
+from ..repositories.found_item_repository import ItemFilters
 from ..repositories.mysql_item_repository import ItemRepositoryError
 from ..repositories.user_repository import UserRepositoryTimeoutError
+from ..services.item_service import CATEGORIES, ItemError
+from ..services.match_service import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M, match_items
 
 bp = Blueprint("items", __name__, url_prefix="/api/items")
+
+ITEM_TYPES = ("", "found", "lost")
 
 
 def _user_id():
@@ -39,7 +46,11 @@ def handle_item_error(error):
 @bp.errorhandler(UserRepositoryTimeoutError)
 def handle_item_database_error(error):
     current_app.logger.warning("Item database request failed in %s", request.endpoint)
-    return _error(503, "DB_UNAVAILABLE", "DB 응답을 확인하지 못했어요. 잠시 후 같은 화면에서 다시 등록해 주세요.")
+    if request.method == "POST":
+        return _error(503, "DB_UNAVAILABLE", "DB 응답을 확인하지 못했어요. 잠시 후 같은 화면에서 다시 등록해 주세요.")
+    if isinstance(error, UserRepositoryTimeoutError) or error.timed_out:
+        return _error(503, "DB_TIMEOUT", "데이터베이스 응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.")
+    return _error(503, "DB_UNAVAILABLE", "데이터베이스 응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.")
 
 
 @bp.errorhandler(RequestEntityTooLarge)
@@ -105,3 +116,49 @@ def nearby():
     here = {"visits": [{"lat": lat, "lng": lng, "start": None, "end": None, "type": None}]}
     items = match_items(here, current_app.extensions["found_item_repository"], radius)
     return jsonify(radius=radius, items=items)
+
+
+def _text(name: str, max_length: int = 20):
+    value = request.args.get(name, "").strip()
+    return value if len(value) <= max_length else None
+
+
+def _date(name: str):
+    raw = request.args.get(name, "").strip()
+    if not raw:
+        return ""
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+@bp.get("")
+def search():
+    item_type = request.args.get("type", "")
+    if item_type not in ITEM_TYPES:
+        return _error(400, "INVALID_TYPE", "물품 유형이 올바르지 않아요.")
+    province, district, category = _text("province", 30), _text("district", 50), _text("category", 30)
+    if None in (province, district, category):
+        return _error(400, "INVALID_FILTER", "필터 값이 너무 길어요.")
+    start, end = _date("startDate"), _date("endDate")
+    if start is None or end is None:
+        return _error(400, "INVALID_DATE", "날짜 형식이 올바르지 않아요.")
+    if start and end and start > end:
+        return _error(400, "INVALID_DATE_RANGE", "종료일은 시작일과 같거나 이후여야 해요.")
+
+    filters = ItemFilters(province=province, district=district, category=category,
+                          start=start or None, end=end or None, report_type=item_type)
+    items = current_app.extensions["found_item_repository"].search(filters)
+    return jsonify(items=[{**item.to_public_dict(), "type": item.report_type} for item in items])
+
+
+@bp.get("/filters")
+def filters():
+    pairs = current_app.extensions["found_item_repository"].regions()
+    regions: dict[str, list[str]] = {}
+    for province, district in pairs:
+        districts = regions.setdefault(province, [])
+        if district and district not in districts:
+            districts.append(district)
+    return jsonify(regions=regions, categories=CATEGORIES)
