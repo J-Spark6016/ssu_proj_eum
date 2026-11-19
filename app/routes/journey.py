@@ -12,6 +12,7 @@
 from flask import Blueprint, current_app, jsonify, request, session
 
 from ..repositories.user_repository import UserRepositoryTimeoutError
+from ..repositories.mysql_item_repository import ItemRepositoryError
 from ..services.match_service import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M, match_items
 from ..services.route_service import RouteError, RouteService, normalize_route_data
 
@@ -68,6 +69,12 @@ def handle_route_error(error: RouteError):
 def handle_db_timeout(_detail: UserRepositoryTimeoutError):
     current_app.logger.warning("Route database timed out in %s", request.endpoint)
     return _error(503, "DB_TIMEOUT", "데이터베이스 응답이 늦어지고 있어요. 잠시 후 다시 시도해주세요.")
+
+
+@bp.errorhandler(ItemRepositoryError)
+def handle_item_database_error(_detail: ItemRepositoryError):
+    current_app.logger.warning("Found item database request failed in %s", request.endpoint)
+    return _error(503, "DB_UNAVAILABLE", "습득물 DB에 연결하지 못했어요. 잠시 후 다시 시도해주세요.")
 
 
 @bp.get("")

@@ -1,8 +1,4 @@
-"""습득물 저장소 인터페이스와 임시 샘플 데이터.
-
-found_items 테이블 구성이 팀 협의로 정해지기 전까지 화면·매칭 개발을 위한 가짜 데이터입니다.
-협의가 끝나면 MySQL 구현(MySQLFoundItemRepository)을 추가하고 app/__init__.py에서 교체하세요.
-"""
+"""분실·습득물 조회 인터페이스와 개발 환경의 샘플 데이터."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -19,11 +15,12 @@ class FoundItem:
     category: str     # 종류
     status: str       # 보관 상태
     place_name: str   # 보관 장소
-    lat: float
-    lng: float
-    found_at: datetime  # 습득 일시
+    lat: float | None
+    lng: float | None
+    found_at: datetime  # 분실·습득 일시
     province: str = ""  # 시·도 (예: 서울특별시)
     district: str = ""  # 시·군·구 (예: 동작구)
+    report_type: str = "found"
 
     @property
     def found_at_ms(self) -> int:
@@ -52,11 +49,11 @@ class FoundItemRepository(ABC):
 
     @abstractmethod
     def search(self, filters: "ItemFilters") -> list[FoundItem]:
-        """목록 화면용 검색. 조건에 맞는 습득물을 습득일 최신순으로 돌려줍니다."""
+        """조건에 맞는 분실·습득물을 발생일 최신순으로 돌려줍니다."""
 
     @abstractmethod
     def regions(self) -> list[tuple[str, str]]:
-        """등록된 습득물에 있는 (시·도, 시·군·구) 조합. 필터 선택지를 채우는 데 씁니다."""
+        """목록 필터에 쓰는 등록 물품의 (시·도, 시·군·구) 조합."""
 
 
 @dataclass
@@ -68,6 +65,7 @@ class ItemFilters:
     start: date | None = None
     end: date | None = None
     limit: int = 200
+    report_type: str = ""
 
     def matches(self, item: FoundItem) -> bool:
         day = item.found_at.astimezone(KST).date()
@@ -75,6 +73,7 @@ class ItemFilters:
             (not self.province or item.province == self.province)
             and (not self.district or item.district == self.district)
             and (not self.category or item.category == self.category)
+            and (not self.report_type or item.report_type == self.report_type)
             and (self.start is None or day >= self.start)
             and (self.end is None or day <= self.end)
         )
@@ -112,7 +111,10 @@ class MemoryFoundItemRepository(FoundItemRepository):
         self._items = list(items if items is not None else [])
 
     def list_in_bbox(self, min_lat, max_lat, min_lng, max_lng) -> list[FoundItem]:
-        return [i for i in self._items if min_lat <= i.lat <= max_lat and min_lng <= i.lng <= max_lng]
+        return [i for i in self._items
+                if i.report_type == "found" and i.status not in {"resolved", "반환완료"}
+                and i.lat is not None and i.lng is not None
+                and min_lat <= i.lat <= max_lat and min_lng <= i.lng <= max_lng]
 
     def search(self, filters: ItemFilters) -> list[FoundItem]:
         found = [i for i in self._items if filters.matches(i)]

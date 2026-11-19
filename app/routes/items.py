@@ -1,27 +1,93 @@
-"""습득물 API (/api/items). 로그인 없이 쓸 수 있습니다.
+"""분실·습득물 API (/api/items). 등록 및 등록 확인은 로그인이 필요합니다.
 
   GET /api/items/nearby?lat=&lng=&radius=  내 위치 주변 습득물 (반경 50~2000m, 기본 300m)
       → { radius, items: [{id, title, category, status, placeName, province, district, lat, lng, foundAt, foundAtMs, distanceM}] }
-  GET /api/items?type=&province=&district=&category=&startDate=&endDate=   목록 화면 검색 (습득일 최신순, 최대 200건)
-      → { items: [...] }   type: "" 전체 / "found" 습득물 / "lost" 분실물(아직 저장소 없음 → 빈 목록)
+  GET /api/items?type=&province=&district=&category=&startDate=&endDate=   목록 화면 검색 (발생일 최신순, 최대 200건)
+      → { items: [...] }   type: "" 전체 / "found" 습득물 / "lost" 분실물
   GET /api/items/filters  필터 선택지 → { regions: {시·도: [시·군·구, ...]}, categories: [...] }
+  POST /api/items                        multipart 등록 → 201 {item}
+  GET /api/items/<id>                    작성자의 등록 확인 → {item}
+  GET /api/items/photos/<filename>       업로드 사진
 
 실패 응답: { "code", "message" }
 """
 import math
+import re
 from datetime import date
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory, session
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from ..repositories.found_item_repository import ItemFilters
+from ..repositories.mysql_item_repository import ItemRepositoryError
 from ..repositories.user_repository import UserRepositoryTimeoutError
+from ..services.item_service import CATEGORIES, ItemError
 from ..services.match_service import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M, match_items
 
 bp = Blueprint("items", __name__, url_prefix="/api/items")
 
-# 등록 화면(items/register.html)의 물건 종류와 같은 목록
-CATEGORIES = ["지갑", "휴대폰", "이어폰", "가방", "우산", "의류", "기타"]
 ITEM_TYPES = ("", "found", "lost")
+
+
+def _user_id():
+    user_id = session.get("user_id")
+    user = current_app.extensions["auth_service"].get_user(user_id) if user_id else None
+    if user is None:
+        raise ItemError(401, "NOT_LOGGED_IN", "로그인 후 등록해 주세요.")
+    return user.id
+
+
+@bp.errorhandler(ItemError)
+def handle_item_error(error):
+    return jsonify(code=error.code, message=error.message, field=error.field), error.status
+
+
+@bp.errorhandler(ItemRepositoryError)
+@bp.errorhandler(UserRepositoryTimeoutError)
+def handle_item_database_error(error):
+    current_app.logger.warning("Item database request failed in %s", request.endpoint)
+    if request.method == "POST":
+        return _error(503, "DB_UNAVAILABLE", "DB 응답을 확인하지 못했어요. 잠시 후 같은 화면에서 다시 등록해 주세요.")
+    if isinstance(error, UserRepositoryTimeoutError) or error.timed_out:
+        return _error(503, "DB_TIMEOUT", "데이터베이스 응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.")
+    return _error(503, "DB_UNAVAILABLE", "데이터베이스 응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.")
+
+
+@bp.errorhandler(RequestEntityTooLarge)
+def handle_item_too_large(error):
+    return _error(413, "UPLOAD_TOO_LARGE", "사진은 최대 5장, 한 장당 10MB까지 등록할 수 있어요.")
+
+
+@bp.post("")
+def register_item():
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        return _error(403, "INVALID_ORIGIN", "등록 화면에서 다시 요청해 주세요.")
+    origin = request.headers.get("Origin")
+    if origin and origin != request.host_url.rstrip("/"):
+        return _error(403, "INVALID_ORIGIN", "등록 화면에서 다시 요청해 주세요.")
+    user_id = _user_id()
+    if request.mimetype != "multipart/form-data":
+        return _error(415, "INVALID_CONTENT_TYPE", "등록 정보는 폼 형식으로 보내주세요.")
+    try:
+        item = current_app.extensions["item_service"].register(user_id, request.form, request.files.getlist("photos"))
+    except OSError:
+        current_app.logger.warning("Item photo storage is unavailable")
+        return _error(503, "PHOTO_STORAGE_UNAVAILABLE", "사진을 저장하지 못했어요. 잠시 후 다시 등록해 주세요.")
+    return jsonify(item=item), 201
+
+
+@bp.get("/<int:item_id>")
+def registration_detail(item_id):
+    return jsonify(item=current_app.extensions["item_service"].get(_user_id(), item_id))
+
+
+@bp.get("/photos/<filename>")
+def item_photo(filename):
+    if not re.fullmatch(r"[0-9a-f]{32}\.(jpg|png)", filename):
+        abort(404)
+    response = send_from_directory(current_app.config["ITEM_UPLOAD_DIR"], filename, max_age=86400)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def _error(status: int, code: str, message: str):
@@ -72,7 +138,7 @@ def search():
     item_type = request.args.get("type", "")
     if item_type not in ITEM_TYPES:
         return _error(400, "INVALID_TYPE", "물품 유형이 올바르지 않아요.")
-    province, district, category = _text("province"), _text("district"), _text("category")
+    province, district, category = _text("province", 30), _text("district", 50), _text("category", 30)
     if None in (province, district, category):
         return _error(400, "INVALID_FILTER", "필터 값이 너무 길어요.")
     start, end = _date("startDate"), _date("endDate")
@@ -81,24 +147,15 @@ def search():
     if start and end and start > end:
         return _error(400, "INVALID_DATE_RANGE", "종료일은 시작일과 같거나 이후여야 해요.")
 
-    if item_type == "lost":
-        # 분실물 저장소는 아직 없습니다. 생기면 여기서 함께 조회해 합칩니다.
-        return jsonify(items=[])
     filters = ItemFilters(province=province, district=district, category=category,
-                          start=start or None, end=end or None)
-    try:
-        items = current_app.extensions["found_item_repository"].search(filters)
-    except UserRepositoryTimeoutError:
-        return _error(503, "DB_TIMEOUT", "서버가 깨어나는 중이에요. 잠시 후 다시 시도해 주세요.")
-    return jsonify(items=[{**i.to_public_dict(), "type": "found"} for i in items])
+                          start=start or None, end=end or None, report_type=item_type)
+    items = current_app.extensions["found_item_repository"].search(filters)
+    return jsonify(items=[{**item.to_public_dict(), "type": item.report_type} for item in items])
 
 
 @bp.get("/filters")
 def filters():
-    try:
-        pairs = current_app.extensions["found_item_repository"].regions()
-    except UserRepositoryTimeoutError:
-        return _error(503, "DB_TIMEOUT", "서버가 깨어나는 중이에요. 잠시 후 다시 시도해 주세요.")
+    pairs = current_app.extensions["found_item_repository"].regions()
     regions: dict[str, list[str]] = {}
     for province, district in pairs:
         districts = regions.setdefault(province, [])

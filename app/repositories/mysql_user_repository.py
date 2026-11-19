@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 import mysql.connector
 from mysql.connector.errorcode import ER_DUP_ENTRY
-from mysql.connector.errors import ConnectionTimeoutError, IntegrityError, ReadTimeoutError, WriteTimeoutError
+from mysql.connector.errors import ConnectionTimeoutError, IntegrityError, InterfaceError, OperationalError, ReadTimeoutError, WriteTimeoutError
 
 from .user_repository import DuplicateLoginIdError, User, UserRepository, UserRepositoryTimeoutError
 
@@ -56,7 +56,7 @@ class MySQLUserRepository(UserRepository):
         try:
             with self._connect() as connection:
                 yield connection
-        except (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError) as error:
+        except (ConnectionTimeoutError, InterfaceError, OperationalError, ReadTimeoutError, WriteTimeoutError) as error:
             raise UserRepositoryTimeoutError() from error
 
     def _find(self, query: str, value: str | int) -> User | None:
