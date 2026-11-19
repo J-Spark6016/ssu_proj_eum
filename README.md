@@ -2,16 +2,37 @@
 
 ## 실행 방법
 
-### Flask 서버로 실행 (로그인 등 실제 기능 확인)
+### Windows에서 처음 실행하기
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+Python 3.11 이상과 Git for Windows를 설치합니다. 프로젝트를 처음 받는다면 PowerShell에서 아래 명령을 실행합니다.
+
+```powershell
+git clone https://github.com/J-Spark6016/ssu_proj_eum.git
+cd ssu_proj_eum
 ```
 
-아래 [MySQL 연결](#mysql-연결)에서 로컬 DB를 준비한 뒤 `python run.py`를 실행하고
-[로컬 홈](http://127.0.0.1:5001)에 접속합니다. 새 개발 DB는 비어 있으니 회원가입부터 진행합니다.
+이미 저장소가 있다면 프로젝트 폴더에서 `git switch main`과 `git pull --ff-only origin main`으로 최신 코드를 받습니다.
+그다음 같은 폴더에서 아래 명령을 순서대로 실행합니다. 기존 `.venv`가 있다면 첫 줄을 건너뜁니다.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m scripts.setup_local_mysql
+.\.venv\Scripts\python.exe run.py
+```
+
+처음에는 MySQL 8.4 다운로드 시간이 걸릴 수 있습니다. 설정 명령이 각 PC에 `eum_dev`와 `.env`를 만들고,
+같은 초기 스키마를 적용합니다. [로컬 홈](http://127.0.0.1:5001)에 접속해 회원가입, 로그인, 분실·습득물 등록을 확인합니다.
+개발 데이터는 PC별로 저장합니다.
+
+PC를 재시작한 뒤에는 기존 DB를 켜고 Flask를 실행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.setup_local_mysql --start
+.\.venv\Scripts\python.exe run.py
+```
+
+macOS/Linux 또는 이미 MySQL을 사용 중인 Windows라면 [기존 MySQL 설치를 사용하는 경우](#기존-mysql-설치를-사용하는-경우)를 참고합니다.
 
 - 화면만 시험하려면 DB 접속 정보를 비워 메모리 모드를 사용할 수 있습니다. 이때만 개발용 테스트 계정을 쓸 수 있습니다.
   테스트 계정은 `test1234` / `test1234!`, `eum2026` / `eum2026!!`이며, 서버를 재시작하면 가입 정보가 초기화됩니다.
@@ -97,20 +118,12 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 
 ## MySQL 연결
 
-### Windows에서 프로젝트 전용 DB 시작
+### Windows 프로젝트 전용 DB
 
-Git for Windows와 위에서 설치한 Python 3.11 이상 가상환경을 준비한 후 프로젝트 폴더에서 실행합니다.
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.setup_local_mysql
-.\.venv\Scripts\python.exe run.py
-```
-
-설정 명령은 MySQL 8.4를 다운로드해 `127.0.0.1:3306`에서 실행하고, [초기 스키마](scripts/mysql_schema.sql)로
+위의 [Windows 실행 방법](#windows에서-처음-실행하기)은 MySQL 8.4를 다운로드해 `127.0.0.1:3306`에서 실행하고, [초기 스키마](scripts/mysql_schema.sql)로
 `eum_dev`에 `users`, `found_items`, `item_photos`, `user_routes`를 만듭니다.
 PC마다 별도의 DB 계정, 인증서, 데이터가 `instance/mysql-local/`에 저장됩니다.
 기존 `.env`의 첫 설정은 `instance/mysql-local/previous.env`에 보관하며, 현재 `.env`는 로컬 DB 연결로 설정합니다.
-PC를 재시작한 뒤에는 `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql --start`로 DB를 먼저 켭니다.
 `--start`는 현재 `.env`에 선택한 연결을 유지합니다.
 
 ### 기존 MySQL 설치를 사용하는 경우
@@ -122,6 +135,13 @@ PC를 재시작한 뒤에는 `.\.venv\Scripts\python.exe -m scripts.setup_local_
 지도와 목록의 예시 데이터가 필요하면 새 로컬 DB에서 `SOURCE scripts/seed_found_items.sql;`을 한 번 실행합니다.
 앱 계정에는 `eum_dev`의 조회·등록·수정·삭제 권한을 주고, `.env.example`을 복사해 만든 `.env`에
 해당 계정과 TLS 인증서에 맞는 접속 주소, CA 경로, 임의의 `SECRET_KEY`를 입력합니다.
+macOS/Linux에서는 아래 명령으로 의존성을 설치하고 Flask를 실행합니다.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run.py
+```
 
 ### 공용 DB로 전환
 
@@ -133,7 +153,6 @@ PC를 재시작한 뒤에는 `.\.venv\Scripts\python.exe -m scripts.setup_local_
 
 팀원끼리는 초기 스키마와 이후 변경 SQL을 Git으로 공유합니다. 로컬에 등록한 테스트 행은 각 PC에 따로 저장됩니다.
 공용 DB의 스키마 변경은 팀에서 정한 담당자가 한 번 적용합니다.
-4. 앱을 실행하고 테스트 계정으로 가입합니다. 앱을 다시 실행한 뒤 같은 계정으로 로그인하면 DB 저장을 확인할 수 있습니다. 자동 생성되는 개발용 계정은 메모리 저장소에서만 제공됩니다.
 
 Enzonic Deploy는 루트의 `main.py`를 실행 진입점으로 사용합니다. 절전 상태인 MySQL에 연결할 때는 기본 25초까지 기다립니다. `DB_CONNECT_TIMEOUT`으로 조정할 수 있으며, 시간이 초과되면 인증 API에서 재시도 안내를 반환합니다.
 
