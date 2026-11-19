@@ -54,6 +54,12 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         DB_USER=os.environ.get("DB_USER", ""),
         DB_PASSWORD=os.environ.get("DB_PASSWORD", ""),
         DB_SSL_CA=os.environ.get("DB_SSL_CA", ""),
+        SEOUL_OPEN_DATA_API_KEY=os.environ.get("SEOUL_OPEN_DATA_API_KEY", ""),
+        POLICE_LOST_API_KEY=os.environ.get("POLICE_LOST_API_KEY", ""),
+        PUBLIC_ITEMS_SQLITE_PATH=os.environ.get("PUBLIC_ITEMS_SQLITE_PATH", str(APP_DIR.parent / 'instance' / 'public-items.sqlite3')),
+        PUBLIC_ITEMS_TIMEOUT=int(os.environ.get("PUBLIC_ITEMS_TIMEOUT", "15")),
+        PUBLIC_ITEMS_SEOUL_DAILY_BUDGET=int(os.environ.get("PUBLIC_ITEMS_SEOUL_DAILY_BUDGET", "5000")),
+        PUBLIC_ITEMS_POLICE_DAILY_BUDGET=int(os.environ.get("PUBLIC_ITEMS_POLICE_DAILY_BUDGET", "10000")),
         SESSION_COOKIE_HTTPONLY=True,   # JS에서 세션 쿠키를 읽지 못하게
         SESSION_COOKIE_SAMESITE="Lax",  # 다른 사이트에서 보낸 요청에는 쿠키를 붙이지 않게
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
@@ -96,6 +102,14 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     app.extensions["found_item_repository"] = MemoryFoundItemRepository(
         SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
     )
+
+    from .repositories.public_item_repository import PublicItemRepository
+    from .services.public_items.service import PublicItemService
+    public_repository = PublicItemRepository(
+        app.config['PUBLIC_ITEMS_SQLITE_PATH'], user_repository.settings if app.config['DB_HOST'] else None)
+    app.extensions['public_item_service'] = PublicItemService(public_repository, app.config)
+    from .services.public_items.commands import register_commands
+    register_commands(app)
 
     from .routes.auth import bp as auth_bp
     from .routes.items import bp as items_bp
