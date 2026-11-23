@@ -1,4 +1,4 @@
-.register-page, .register-complete { background: #f2f7f6; }
+.register-page, .register-complete { background: var(--color-register-bg); }
 .register-page > .container { padding-block: 32px 64px; }
 .register-page h1, .register-complete h1 { font-size: clamp(30px, 4vw, 40px); }
 .register-intro { margin-top: 8px; color: var(--color-muted); font-size: 18px; }
@@ -13,7 +13,7 @@
 .register-warning, .register-callout { display: flex; align-items: flex-start; gap: 12px; }
 .register-warning { color: var(--color-primary); font-size: 14px; }
 .register-warning img, .register-callout img { flex: none; }
-.register-required { color: #176caa; }
+.register-required { color: var(--color-info); }
 
 .register-card {
   background: var(--color-surface);
@@ -41,10 +41,10 @@
   background-repeat: no-repeat;
   background-position: right 16px center;
 }
-.register-select-category { background-image: url("../../icons/register-category.svg"); }
-.register-select-region { background-image: url("../../icons/register-region.svg"); }
-.register-field input[type="date"] { background-image: url("../../icons/register-calendar.svg"); }
-.register-field input[type="time"] { background-image: url("../../icons/register-clock.svg"); }
+.register-select-category { background-image: var(--asset-register-category); }
+.register-select-region { background-image: var(--asset-register-region); }
+.register-field input[type="date"] { background-image: var(--asset-register-calendar); }
+.register-field input[type="time"] { background-image: var(--asset-register-clock); }
 .register-field input::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
 .register-field input:placeholder-shown,
 .register-field input.is-empty,
@@ -65,14 +65,14 @@
 }
 .register-textarea p { text-align: right; padding: 4px 16px 12px; }
 .register-help { font-size: 14px; color: var(--color-muted); }
-.register-error { color: #a12625; font-size: 14px; }
+.register-error { color: var(--color-error); font-size: 14px; }
 .register-card fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .register-card legend { padding: 0; margin-bottom: 8px; }
 .register-options { display: flex; flex-wrap: wrap; gap: 12px 32px; }
 .register-card :is([type="radio"], [type="checkbox"]) { accent-color: var(--color-primary); margin: 0 4px 0 0; vertical-align: middle; }
 .register-options + p { margin-top: 8px; }
 
-.register-callout, .register-consent, .register-photo-zone { background: #f2f7f6; }
+.register-callout, .register-consent, .register-photo-zone { background: var(--color-register-bg); }
 .register-callout, .register-consent { padding: 16px; border-radius: var(--radius-button); }
 .register-callout { color: var(--color-muted); font-size: 14px; }
 .register-consent label { font-weight: 700; }
@@ -105,7 +105,7 @@
 .register-previews { display: flex; flex-wrap: wrap; gap: 12px; padding: 0; margin: 4px 0 0; list-style: none; }
 .register-previews li { display: grid; justify-items: center; gap: 4px; }
 .register-previews img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; }
-.register-previews button { background: white; border: 1px solid var(--color-line); border-radius: 8px; padding: 4px 12px; }
+.register-previews button { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 8px; padding: 4px 12px; }
 .register-bottom, .register-complete-note { text-align: center; }
 .register-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 20px; }
 .register-secondary { background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); }

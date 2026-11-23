@@ -12,14 +12,14 @@
 .filter-secondary > .button { margin-top: 31px; }
 .filter-fields label { display: block; min-width: 0; }
 .filter-fields select:has(.filter-hint:checked), .filter-fields .filter-hint { color: var(--color-muted); }
-.filter-fields option { color: #000; }
+.filter-fields option { color: var(--color-ink); }
 .filter-fields label, .filter-fields legend { color: var(--color-ink); font-weight: 600; }
-.filter-fields select, .dates label { width: 100%; min-width: 0; height: 48px; margin-top: 8px; padding: 0 20px; border: 1px solid var(--color-line); border-radius: 12px; background: white; color: #000; font-weight: 400; font-size: 18px; }
-.filter-fields select { padding-right: 44px; appearance: none; background: white url('../../icons/list-filter-chevron.svg') no-repeat right 18px center; }
-.filter-primary select { height: 50px; margin-top: 10px; border-radius: 8px; background-image: url('../../icons/list-select-chevron.svg'); }
+.filter-fields select, .dates label { width: 100%; min-width: 0; height: 48px; margin-top: 8px; padding: 0 20px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); color: var(--color-ink); font-weight: 400; font-size: 18px; }
+.filter-fields select { padding-right: 44px; appearance: none; background: var(--color-surface) var(--asset-list-filter-chevron) no-repeat right 18px center; }
+.filter-primary select { height: 50px; margin-top: 10px; border-radius: 8px; background-image: var(--asset-list-select-chevron); }
 .filter-fields fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .dates { display: flex; align-items: center; gap: 12px; }
-.dates label { position: relative; display: flex; align-items: center; background: white url('../../icons/list-date-calendar.svg') no-repeat right 16px center; }
+.dates label { position: relative; display: flex; align-items: center; background: var(--color-surface) var(--asset-list-date-calendar) no-repeat right 16px center; }
 .dates label > span { color: var(--color-muted); }
 .filter-fields select:focus, .dates label:focus-within {
   border-color: var(--color-primary);
@@ -34,7 +34,7 @@
   padding: 0 40px 0 16px;
   border-radius: inherit;
   background: transparent;
-  color: #000;
+  color: var(--color-ink);
   cursor: pointer;
 }
 .dates input:focus { outline: none; }

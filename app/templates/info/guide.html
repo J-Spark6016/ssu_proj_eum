@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <script src="../../static/js/theme.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>이용 안내 · E:UM</title>
@@ -11,13 +12,14 @@
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <link rel="stylesheet" href="../../static/css/theme.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../home/index.html" aria-label="E:UM 홈">
-      <img src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
+      <img data-theme-light="../../static/icons/eum-logo.svg" data-theme-dark="../../static/icons/eum-logo-dark.svg" src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
     </a>
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="header-menu" hidden>메뉴</button>
     <div class="header-menu" id="header-menu">
@@ -33,6 +35,10 @@
         </details>
       </nav>
       <nav class="account-nav" aria-label="계정">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="다크 모드로 전환">
+        <img class="theme-moon" src="../../static/icons/theme-moon.svg" width="22" height="22" alt="">
+        <img class="theme-sun" src="../../static/icons/theme-sun.svg" width="22" height="22" alt="">
+      </button>
         <a href="../auth/signup.html">회원가입</a>
         <a class="button" href="../auth/login.html">로그인</a>
       </nav>

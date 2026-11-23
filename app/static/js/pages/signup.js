@@ -94,8 +94,11 @@ document.querySelectorAll('.signup-page .password-toggle').forEach((button) => {
     const input = document.getElementById(button.getAttribute('aria-controls'));
     const visible = input.type === 'password';
     input.type = visible ? 'text' : 'password';
-    button.querySelector('img').src = visible
-      ? '../../static/icons/eye.svg' : '../../static/icons/login-eye-off.svg';
+    const icon = button.querySelector("img");
+    icon.dataset.themeLight = visible ? "../../static/icons/eye.svg" : "../../static/icons/login-eye-off.svg";
+    icon.dataset.themeDark = icon.dataset.themeLight.replace(".svg", "-dark.svg");
+    icon.src = icon.dataset.themeLight;
+    if (window.EUMTheme) EUMTheme.sync();
     button.setAttribute('aria-pressed', String(visible));
     button.setAttribute('aria-label', `${input === signupConfirm ? '비밀번호 확인' : '비밀번호'} ${visible ? '숨기기' : '표시'}`);
   });

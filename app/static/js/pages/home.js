@@ -41,6 +41,7 @@
       map = window.eumHomeMap = new google.maps.Map(container, {
         center: center,
         zoom: ZOOM,
+        colorScheme: document.documentElement.getAttribute("data-theme") === "dark" ? "DARK" : "LIGHT",
         mapTypeControl: false,
         streetViewControl: false,
         fullscreenControl: false,
@@ -48,6 +49,24 @@
       resolveMap(map);
     }
   }
+  // colorScheme is immutable in Maps JS. Reattach existing overlays to a new map.
+  window.addEventListener("eum:themechange", function () {
+    if (!map) return;
+    var previous = map;
+    var center = previous.getCenter();
+    var zoom = previous.getZoom();
+    var heading = previous.getHeading();
+    var tilt = previous.getTilt();
+    map = null;
+    showMap(center || userCenter || DEFAULT_CENTER);
+    if (zoom != null) map.setZoom(zoom);
+    if (heading != null) map.setHeading(heading);
+    if (tilt != null) map.setTilt(tilt);
+    window.eumHomeMapReady = Promise.resolve(map);
+    if (userMarker) userMarker.setMap(map);
+    window.dispatchEvent(new CustomEvent("eum:mapreplaced", { detail: { map: map, previous: previous } }));
+    google.maps.event.clearInstanceListeners(previous);
+  });
   function moveToUser() {
     if (!map || !userCenter) return;
     map.setCenter(userCenter);

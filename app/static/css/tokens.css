@@ -8,6 +8,27 @@
   --color-line: #d8e5e1;
   --color-logo: #132530;
   --color-logo-accent: #069487;
+  --color-button: #087c72;
+  --color-on-button: #ffffff;
+  --color-primary-hover: #065f57;
+  --color-button-hover: #065f57;
+  --color-input: #ffffff;
+  --color-focus: #087c72;
+  --color-error: #a12625;
+  --color-success: #26734d;
+  --color-info: #005bac;
+  --color-disabled: #b6c1bf;
+  --color-disabled-ink: #334742;
+  --color-register-bg: #f2f7f6;
+  --color-selected: #e3f4f0;
+  --color-banner: #142b35;
+  --color-on-banner: #ffffff;
+  --color-intro: #e5f4f0;
+  --color-search: #ffffff;
+  --color-card-inset: #f4f8f7;
+  --color-switch: #f0f4f3;
+  --color-overlay: rgb(0 0 0 / 45%);
+  --shadow-popup: 0 8px 20px rgb(20 43 53 / 12%);
   --font-body: "Pretendard", "Malgun Gothic", sans-serif;
   --font-brand: "Inter", sans-serif;
   --radius-button: 12px;
@@ -20,6 +41,65 @@
   --page-gutter: 64px;
   --page-width: 1512px;
 }
+/* Figma E:UM Dark UI (667:9228) and Dark elevation (672:10077).
+   Control borders use the Figma line token; focus and interaction states remain distinct. */
+:root[data-theme="dark"] {
+  --color-bg: #0b0d0e;
+  --color-surface: #161c1d;
+  --color-soft: #232d2d;
+  --color-primary: #7da99e;
+  --color-ink: #e8edec;
+  --color-muted: #aeb8b6;
+  --color-line: #303a3b;
+  --color-logo: #e8edec;
+  --color-button: #354f49;
+  --color-on-button: #f0f3f2;
+  --color-primary-hover: #a8d3c7;
+  --color-button-hover: #45675e;
+  --color-input: #242c2d;
+  --color-focus: #a8d3c7;
+  --color-error: #f6948b;
+  --color-success: #9bae9f;
+  --color-info: #9ba9ba;
+  --color-disabled: #323b3c;
+  --color-disabled-ink: #aeb8b6;
+  --color-register-bg: #0b0d0e;
+  --color-selected: #232d2d;
+  --color-banner: #232d2d;
+  --color-on-banner: #e8edec;
+  --color-intro: #161c1d;
+  --color-search: #232d2d;
+  --color-card-inset: #232d2d;
+  --color-switch: #242c2d;
+  --color-overlay: rgb(0 0 0 / 70%);
+  --shadow-popup: 0 8px 24px rgb(0 0 0 / 45%);
+}
 @media (max-width: 900px) { :root { --page-gutter: 24px; } }
 @media (max-width: 480px) { :root { --page-gutter: 20px; } }
 
+
+:root {
+  --asset-register-category: url("../icons/register-category.svg");
+  --asset-search-clear: url("../icons/search-clear.svg");
+}
+:root[data-theme="dark"] {
+  --asset-register-category: url("../icons/register-category-dark.svg");
+  --asset-search-clear: url("../icons/search-clear-dark.svg");
+}
+
+:root {
+  --asset-list-date-calendar: url("../icons/list-date-calendar.svg");
+  --asset-list-filter-chevron: url("../icons/list-filter-chevron.svg");
+  --asset-list-select-chevron: url("../icons/list-select-chevron.svg");
+  --asset-register-calendar: url("../icons/register-calendar.svg");
+  --asset-register-clock: url("../icons/register-clock.svg");
+  --asset-register-region: url("../icons/register-region.svg");
+}
+:root[data-theme="dark"] {
+  --asset-list-date-calendar: url("../icons/list-date-calendar-dark.svg");
+  --asset-list-filter-chevron: url("../icons/list-filter-chevron-dark.svg");
+  --asset-list-select-chevron: url("../icons/list-select-chevron-dark.svg");
+  --asset-register-calendar: url("../icons/register-calendar-dark.svg");
+  --asset-register-clock: url("../icons/register-clock-dark.svg");
+  --asset-register-region: url("../icons/register-region-dark.svg");
+}

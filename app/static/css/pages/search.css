@@ -5,14 +5,14 @@
 .search-box { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 18px; background: var(--color-surface); }
 .search-field { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding-inline: 12px; border: 1px solid transparent; border-radius: 12px; }
 .search-field:focus-within { border-color: var(--color-primary); outline: 1px solid var(--color-primary); }
-.search-field input { flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; color: #000; font-size: 18px; }
+.search-field input { flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; color: var(--color-ink); font-size: 18px; }
 .search-field input::placeholder { color: var(--color-muted); opacity: 1; }
 .search-field input::-webkit-search-cancel-button {
   appearance: none;
   width: 19px;
   height: 19px;
   margin-left: 8px;
-  background: url('../../icons/search-clear.svg') center no-repeat;
+  background: var(--asset-search-clear) center no-repeat;
   cursor: pointer;
 }
 .search-action { gap: 8px; white-space: nowrap; }

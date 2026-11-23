@@ -21,7 +21,8 @@
       location.reload();
     });
 
-    nav.replaceChildren(name, logout);
+    const themeToggle = nav.querySelector("[data-theme-toggle]");
+    nav.replaceChildren(...(themeToggle ? [themeToggle] : []), name, logout);
   }
 
   EumAuth.me().then((result) => {

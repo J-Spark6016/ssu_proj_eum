@@ -14,8 +14,11 @@ const HOME_URL = "../home/index.html";
 passwordToggle.addEventListener("click", () => {
   const visible = password.type === "password";
   password.type = visible ? "text" : "password";
-  passwordToggle.querySelector("img").src = visible
-    ? "../../static/icons/eye.svg" : "../../static/icons/login-eye-off.svg";
+  const icon = passwordToggle.querySelector("img");
+  icon.dataset.themeLight = visible ? "../../static/icons/eye.svg" : "../../static/icons/login-eye-off.svg";
+  icon.dataset.themeDark = icon.dataset.themeLight.replace(".svg", "-dark.svg");
+  icon.src = icon.dataset.themeLight;
+  if (window.EUMTheme) EUMTheme.sync();
   passwordToggle.setAttribute("aria-pressed", String(visible));
   passwordToggle.setAttribute("aria-label", visible ? "비밀번호 숨기기" : "비밀번호 표시");
 });
@@ -51,6 +54,8 @@ if (joinedId) {
   notice.setAttribute("role", "status");
   const icon = document.createElement("img");
   icon.src = "../../static/icons/login-info.svg";
+  icon.dataset.themeLight = icon.src;
+  icon.dataset.themeDark = icon.src.replace(".svg", "-dark.svg");
   icon.alt = "";
   icon.width = 20;
   icon.height = 20;

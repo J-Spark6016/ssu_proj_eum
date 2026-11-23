@@ -1,5 +1,9 @@
 .site-header, .site-footer { background: var(--color-surface); }
-.header-inner { min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+.header-inner { min-height: 80px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 32px; }
+.header-inner > .brand { grid-column: 1; grid-row: 1; justify-self: start; }
+.header-inner .primary-nav { grid-column: 2; grid-row: 1; justify-self: center; }
+.header-inner .account-nav { grid-column: 3; grid-row: 1; justify-self: end; min-width: 0; max-width: 100%; }
+.account-nav > .button, .account-nav > a { flex-shrink: 0; }
 .brand { display: flex; align-items: center; flex: 0 0 140px; height: 44px; }
 .brand img { display: block; flex: none; }
 .header-menu { display: contents; }
@@ -20,31 +24,36 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-button);
   background: var(--color-surface);
-  box-shadow: 0 8px 20px rgb(20 43 53 / 12%);
+  box-shadow: var(--shadow-popup);
 }
 .register-nav-links a { display: block; padding: 10px 14px; border-radius: 8px; }
 .register-nav-links a:hover, .register-nav-links a:focus-visible { background: var(--color-bg); }
 .register-nav-links span { display: block; color: var(--color-muted); font-size: 14px; font-weight: 400; }
 .account-nav { display: flex; align-items: center; gap: 24px; color: var(--color-muted); font-size: 15px; font-weight: 500; }
 .account-nav a[href$="signup.html"] { transition: color 150ms ease; }
-.account-nav a[href$="signup.html"]:hover { color: #065f57; }
-.account-user { color: var(--color-ink); font-weight: 600; white-space: nowrap; }
+.account-nav a[href$="signup.html"]:hover { color: var(--color-primary-hover); }
+.account-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink); font-weight: 600; white-space: nowrap; }
 .account-logout { cursor: pointer; }
 .account-logout:disabled { opacity: 0.6; cursor: progress; }
-.button { display: inline-flex; justify-content: center; align-items: center; padding: 14px 24px; background: var(--color-primary); color: var(--color-surface); border: 0; border-radius: var(--radius-button); font-size: 16px; font-weight: 600; line-height: 1.45; }
-.button:hover { filter: brightness(.9); }
+.button { display: inline-flex; justify-content: center; align-items: center; padding: 14px 24px; background: var(--color-button); color: var(--color-on-button); border: 0; border-radius: var(--radius-button); font-size: 16px; font-weight: 600; line-height: 1.45; }
+.button:hover { background: var(--color-button-hover); filter: none; }
 .footer-inner { min-height: 140px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
 .footer-brand { display: flex; flex-direction: column; gap: 8px; }
 .footer-brand > a { font-size: 25px; font-weight: 700; }
 .footer-brand p, .footer-nav { font-size: 14px; color: var(--color-muted); }
 .footer-nav { display: flex; flex-wrap: wrap; gap: 20px; font-weight: 500; }
-.menu-toggle { border: 1px solid var(--color-primary); background: white; color: var(--color-primary); border-radius: 12px; padding: 10px 16px; }
-@media (max-width: 1000px) {
+.menu-toggle { border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-primary); border-radius: 12px; padding: 10px 16px; }
+@media (max-width: 1100px) {
   .primary-nav { gap: 24px; }
   .header-inner { gap: 20px; }
 }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .header-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 16px; }
+  .header-inner .account-nav { grid-column: 2; }
+  .header-inner .primary-nav { grid-column: 1 / -1; grid-row: 2; }
+}
 @media (max-width: 760px) {
-  .header-inner { flex-wrap: wrap; padding-block: 18px; }
+  .header-inner { display: flex; justify-content: space-between; flex-wrap: wrap; padding-block: 18px; }
   .header-menu { display: flex; flex-direction: column; align-items: stretch; gap: 24px; width: 100%; padding-block: 12px; }
   .header-menu.is-collapsed { display: none; }
   .primary-nav { flex-direction: column; align-items: stretch; gap: 8px; }
