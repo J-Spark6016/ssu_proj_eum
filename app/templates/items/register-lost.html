@@ -12,6 +12,7 @@
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/api/items.js" defer></script>
   <script src="../../static/js/pages/items-register.js" defer></script>
 </head>
 <body>
@@ -49,7 +50,7 @@
       <p class="register-help"><span class="register-required">*</span> 표시는 필수 입력 항목입니다.</p>
     </div>
     <p class="lost-register-notice"><img src="../../static/icons/lost-register-info.svg" alt="" width="20" height="20"> 등록 전에 확인해주세요. 물건의 특징과 분실 장소를 자세히 적을수록 찾는 데 도움이 됩니다. 연락처는 목록에 공개되지 않습니다.</p>
-    <form id="lost-item-form" autocomplete="off">
+    <form id="lost-item-form" autocomplete="off" method="post" action="/api/items" enctype="multipart/form-data">
     <section class="register-card">
       <h2><span>01</span> 분실한 물건 정보</h2>
       <p class="register-description">물건을 알아볼 수 있는 특징을 함께 적어주세요.</p>
@@ -71,7 +72,7 @@
       </div>
       <div class="register-field">
         <label for="item-name">물품명 <span class="register-required">*</span></label>
-        <input id="item-name" name="item-name" aria-describedby="item-name-error" type="text" placeholder="예: 검정색 가죽 지갑" required>
+        <input maxlength="100" id="item-name" name="item-name" maxlength="100" aria-describedby="item-name-error" type="text" placeholder="예: 검정색 가죽 지갑" required>
 
         <p class="register-error" id="item-name-error" role="alert" hidden>물품명 항목을 확인해 주세요.</p>
       </div>
@@ -146,14 +147,14 @@
       </div>
       <div class="register-field">
         <label for="district">시·군·구 <span class="register-required">*</span></label>
-        <input id="district" name="district" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
+        <input maxlength="50" id="district" name="district" maxlength="50" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
 
         <p class="register-error" id="district-error" role="alert" hidden>시·군·구 항목을 확인해 주세요.</p>
       </div>
       <div class="register-field register-wide">
         <label for="lost-place">상세 장소</label>
         <div class="lost-register-place">
-          <input id="lost-place" name="lost-place" type="text" placeholder="상세 장소를 입력해주세요" aria-describedby="lost-place-help lost-place-error">
+          <input maxlength="255" id="lost-place" name="lost-place" maxlength="255" type="text" placeholder="상세 장소를 입력해주세요" aria-describedby="lost-place-help lost-place-error">
           <a class="button register-secondary" href="../map/index.html"><img src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> 지도에서 선택</a>
         </div>
         <p id="lost-place-help" class="register-help"><img src="../../static/icons/lost-register-location.svg" alt="" width="16" height="16"> 위치를 입력하거나 지도에서 선택해주세요.</p>
@@ -167,19 +168,19 @@
       <div class="register-grid">
       <div class="register-field">
         <label for="contact-name">이름 <span class="register-required">*</span></label>
-        <input id="contact-name" name="contact-name" aria-describedby="contact-name-error" type="text" placeholder="이름을 입력해주세요" required>
+        <input maxlength="50" id="contact-name" name="contact-name" maxlength="50" aria-describedby="contact-name-error" type="text" placeholder="이름을 입력해주세요" required>
 
         <p class="register-error" id="contact-name-error" role="alert" hidden>이름 항목을 확인해 주세요.</p>
       </div>
       <div class="register-field">
         <label for="contact-phone">휴대전화 번호 <span class="register-required">*</span></label>
-        <input id="contact-phone" name="contact-phone" aria-describedby="contact-phone-error" type="tel" placeholder="휴대전화 번호를 입력해 주세요" required>
+        <input maxlength="20" id="contact-phone" name="contact-phone" maxlength="20" aria-describedby="contact-phone-error" type="tel" placeholder="휴대전화 번호를 입력해 주세요" required>
 
         <p class="register-error" id="contact-phone-error" role="alert" hidden>휴대전화 번호 항목을 확인해 주세요.</p>
       </div>
       <div class="register-wide"><div class="register-field">
         <label for="contact-email">이메일</label>
-        <input id="contact-email" name="contact-email" aria-describedby="contact-email-error" type="email" placeholder="이메일을 입력해 주세요">
+        <input maxlength="254" id="contact-email" name="contact-email" maxlength="254" aria-describedby="contact-email-error" type="email" placeholder="이메일을 입력해 주세요">
 
         <p class="register-error" id="contact-email-error" role="alert" hidden>이메일 항목을 확인해 주세요.</p>
       </div></div>
@@ -191,10 +192,12 @@
       </div>
     </section>
     <div class="register-bottom">
+      <p class="register-error" id="registration-error" role="alert" tabindex="-1" hidden></p>
+      <a id="registration-login" class="button register-secondary" hidden>로그인하러 가기</a>
       <p class="register-help">등록한 물건 정보와 사진은 분실물 찾기에 공개됩니다. 입력 내용을 한 번 더 확인해 주세요.</p>
       <div class="register-actions">
         <a class="button register-secondary" href="../home/index.html">취소</a>
-        <button class="button register-submit" id="register-preview" type="button" data-complete-url="./register-lost-complete.html">분실물 등록</button>
+        <button class="button register-submit" id="register-preview" type="submit" data-complete-url="./register-lost-complete.html">분실물 등록</button>
       </div>
     </div>
     </form>

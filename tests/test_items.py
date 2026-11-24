@@ -2,6 +2,7 @@
 import pytest
 
 from app import create_app
+from app.repositories.mysql_item_repository import ItemRepositoryError
 
 NORYANGJIN = (37.5133, 126.9425)  # 노량진역
 
@@ -51,6 +52,16 @@ def test_nearby_far_from_everything_is_empty(client):
     assert nearby(client, lat=35.1796, lng=129.0756).get_json()["items"] == []  # 부산
 
 
+def test_nearby_database_failure_returns_retryable_error(client, monkeypatch):
+    def unavailable(*_bounds):
+        raise ItemRepositoryError()
+
+    monkeypatch.setattr(client.application.extensions["found_item_repository"], "list_in_bbox", unavailable)
+    response = nearby(client)
+    assert response.status_code == 503
+    assert response.get_json()["code"] == "DB_UNAVAILABLE"
+
+
 @pytest.mark.parametrize("params", [
     {"lat": "abc", "lng": 126.9}, {"lat": 91, "lng": 126.9}, {"lat": 37.5, "lng": 181},
     {"lat": "nan", "lng": 126.9}, {"lng": 126.9}, {"lat": 37.5},
@@ -64,3 +75,52 @@ def test_invalid_location(client, params):
 def test_invalid_radius(client, radius):
     res = nearby(client, radius=radius)
     assert res.status_code == 400 and res.get_json()["code"] == "INVALID_RADIUS"
+
+
+# ── 목록 화면 API (/api/items, /api/items/filters) ──────────────────
+
+def search(client, **params):
+    return client.get("/api/items", query_string=params)
+
+
+def test_list_returns_all_found_items_newest_first(client):
+    res = search(client)
+    assert res.status_code == 200
+    items = res.get_json()["items"]
+    assert len(items) == 10
+    assert [i["foundAtMs"] for i in items] == sorted((i["foundAtMs"] for i in items), reverse=True)
+    assert all(i["type"] == "found" for i in items)
+    assert items[0]["province"] == "서울특별시"
+
+
+def test_list_filters_by_region_category_and_dates(client):
+    assert titles(search(client, district="마포구")) == ["노트북 파우치"]
+    wallets = titles(search(client, category="지갑"))
+    assert set(wallets) == {"검정 가죽 지갑", "학생증이 든 카드지갑"}
+    # 11월 12일 하루 (종료일 포함)
+    assert set(titles(search(client, startDate="2026-11-12", endDate="2026-11-12"))) == {
+        "파란색 장우산", "노트북 파우치", "열쇠 꾸러미"}
+    assert titles(search(client, province="부산광역시")) == []
+
+
+def test_list_lost_type_excludes_found_sample_items(client):
+    assert search(client, type="lost").get_json()["items"] == []
+    assert len(search(client, type="found").get_json()["items"]) == 10
+
+
+@pytest.mark.parametrize("params, code", [
+    ({"type": "x"}, "INVALID_TYPE"),
+    ({"startDate": "2026-13-01"}, "INVALID_DATE"),
+    ({"startDate": "2026-11-12", "endDate": "2026-11-10"}, "INVALID_DATE_RANGE"),
+    ({"category": "가" * 50}, "INVALID_FILTER"),
+])
+def test_list_rejects_bad_filters(client, params, code):
+    res = search(client, **params)
+    assert res.status_code == 400
+    assert res.get_json()["code"] == code
+
+
+def test_filter_options(client):
+    data = client.get("/api/items/filters").get_json()
+    assert data["regions"] == {"서울특별시": ["강남구", "동작구", "마포구"]}
+    assert "지갑" in data["categories"]

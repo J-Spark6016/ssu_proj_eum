@@ -34,6 +34,30 @@ def _load_dotenv(path: Path) -> None:
         os.environ.setdefault(key.strip(), value.strip())
 
 
+_PUBLIC_ITEM_MODULES = ("app.repositories.public_item_repository", "app.services.public_items")
+
+
+def _setup_public_items(app: Flask, user_repository) -> None:
+    """공공데이터(서울 열린데이터·경찰청 유실물) 습득물 기능을 연결합니다.
+
+    임시 안전장치: 해당 모듈 파일이 아직 저장소에 올라오지 않은 경우에도 서버가 켜지도록,
+    그 모듈이 없을 때만 경고를 남기고 건너뜁니다. 파일이 올라오면 그대로 동작합니다.
+    """
+    try:
+        from .repositories.public_item_repository import PublicItemRepository
+        from .services.public_items.service import PublicItemService
+        from .services.public_items.commands import register_commands
+    except ModuleNotFoundError as error:
+        if not (error.name or "").startswith(_PUBLIC_ITEM_MODULES):
+            raise  # 다른 패키지가 없는 경우는 숨기지 않습니다.
+        app.logger.warning("공공데이터 습득물 모듈이 없어 해당 기능 없이 실행합니다. (%s)", error.name)
+        return
+    public_repository = PublicItemRepository(
+        app.config['PUBLIC_ITEMS_SQLITE_PATH'], user_repository.settings if app.config['DB_HOST'] else None)
+    app.extensions['public_item_service'] = PublicItemService(public_repository, app.config)
+    register_commands(app)
+
+
 def create_app(config: dict | None = None) -> Flask:
     return configure_app(Flask(__name__, static_folder=None), config)
 
@@ -44,9 +68,10 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret-key"),
         SEED_TEST_USERS=os.environ.get("SEED_TEST_USERS", "1") == "1",
-        # 습득물 DB 구성이 정해지기 전까지 쓰는 가짜 습득물 (이동 경로 주변 매칭 확인용)
+        # MySQL을 설정하지 않은 환경의 이동 경로 주변 매칭 확인용 샘플
         SEED_SAMPLE_ITEMS=os.environ.get("SEED_SAMPLE_ITEMS", "1") == "1",
-        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        MAX_CONTENT_LENGTH=52 * 1024 * 1024,  # 사진 5장(각 10MB)과 폼 데이터
+        ITEM_UPLOAD_DIR=os.environ.get("ITEM_UPLOAD_DIR") or str(APP_DIR.parent / "instance" / "item-photos"),
         DB_HOST=os.environ.get("DB_HOST", ""),
         DB_PORT=os.environ.get("DB_PORT", "3306"),
         DB_CONNECT_TIMEOUT=os.environ.get("DB_CONNECT_TIMEOUT", "25"),
@@ -61,6 +86,7 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     )
     if config:
         app.config.update(config)
+    app.config["ITEM_UPLOAD_DIR"] = str(Path(app.config["ITEM_UPLOAD_DIR"]).expanduser().resolve())
 
     db_fields = ("DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD")
     if any(app.config[field] for field in db_fields):
@@ -82,20 +108,30 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
             ssl_ca=app.config["DB_SSL_CA"] or None,
         )
 
+        from .repositories.mysql_item_repository import MySQLItemRepository
         from .repositories.mysql_route_repository import MySQLRouteRepository
 
         route_repository = MySQLRouteRepository(user_repository.settings)
+        item_repository = MySQLItemRepository(user_repository.settings)
+        found_item_repository = item_repository
     else:
         user_repository = MemoryUserRepository()
         route_repository = MemoryRouteRepository()
+        item_repository = None
         if app.config["SEED_TEST_USERS"]:
             user_repository.seed_test_users()
+        found_item_repository = MemoryFoundItemRepository(
+            SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
+        )
 
     app.extensions["auth_service"] = AuthService(user_repository)
     app.extensions["route_service"] = RouteService(route_repository)
-    app.extensions["found_item_repository"] = MemoryFoundItemRepository(
-        SAMPLE_ITEMS if app.config["SEED_SAMPLE_ITEMS"] else []
-    )
+    app.extensions["found_item_repository"] = found_item_repository
+
+    from .services.item_service import ItemService
+
+    app.extensions["item_service"] = ItemService(item_repository, Path(app.config["ITEM_UPLOAD_DIR"]))
+    _setup_public_items(app, user_repository)
 
     from .routes.auth import bp as auth_bp
     from .routes.items import bp as items_bp

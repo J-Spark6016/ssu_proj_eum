@@ -11,6 +11,49 @@
   const previewButton = document.querySelector("#register-preview");
   const selected = [];
   const maxPhotos = 5;
+  const errorBox = document.querySelector("#registration-error");
+  const loginLink = document.querySelector("#registration-login");
+  const submitLabel = previewButton.textContent;
+  const reportType = form.id === "lost-item-form" ? "lost" : "found";
+  let pendingSubmission = null;
+  let pending = false;
+
+  // 재시도에는 같은 키를 사용합니다. 입력 원문 대신 해시만 세션 저장소에 둡니다.
+  async function requestKey(data) {
+    const snapshot = [...data.entries()].filter(([name]) => name !== "photos");
+    snapshot.push(["photos", await Promise.all(selected.map(async ({ file }) => {
+      const hash = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    }))]);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(snapshot)));
+    const fingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const storageKey = `eum.itemSubmission.${reportType}`;
+    if (pendingSubmission?.fingerprint === fingerprint) return pendingSubmission.key;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey));
+      if (saved?.fingerprint === fingerprint) return saved.key;
+    } catch { /* 저장소 접근 불가 시 메모리에서 재시도 키를 유지합니다. */ }
+    pendingSubmission = { fingerprint, key: crypto.randomUUID() };
+    try { sessionStorage.setItem(storageKey, JSON.stringify(pendingSubmission)); } catch { /* 저장소 접근 불가 */ }
+    return pendingSubmission.key;
+  }
+
+  function showRegistrationError(message, field) {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+    const input = field ? form.elements.namedItem(field) : null;
+    if (input instanceof HTMLElement) {
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+    } else {
+      errorBox.focus();
+    }
+  }
+
+  function showLogin() {
+    loginLink.href = `../auth/login.html?next=${encodeURIComponent(location.pathname)}`;
+    loginLink.hidden = false;
+  }
 
   for (const field of form.querySelectorAll('input[type="date"], input[type="time"]')) {
     const updateEmptyState = () => field.classList.toggle("is-empty", !field.value);
@@ -95,9 +138,46 @@
     descriptionCount.textContent = `${description.value.length.toLocaleString("ko-KR")} / 1,000`;
   });
 
-  form.addEventListener("submit", (event) => event.preventDefault());
-  previewButton.addEventListener("click", () => {
-    // 화면 확인용 이동. 등록 API 연동 시 이 핸들러를 API 성공 후 이동으로 교체합니다.
-    window.location.assign(previewButton.dataset.completeUrl);
+  form.addEventListener("input", (event) => {
+    event.target.removeAttribute("aria-invalid");
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (pending || !form.reportValidity()) return;
+    errorBox.hidden = true;
+    loginLink.hidden = true;
+    pending = true;
+    previewButton.disabled = true;
+    previewButton.textContent = "등록 중…";
+    form.setAttribute("aria-busy", "true");
+    try {
+      const auth = await EumAuth.me();
+      if (!auth.ok) {
+        showRegistrationError(auth.message || "로그인 상태를 확인하지 못했어요.");
+        if (auth.code === "NOT_LOGGED_IN") showLogin();
+        return;
+      }
+      const data = new FormData(form);
+      data.set("report-type", reportType);
+      // 회원이 바뀌면 새로운 요청으로 취급합니다.
+      data.set("submission-user", String(auth.user.id));
+      data.set("submission-key", await requestKey(data));
+      const result = await EumItems.register(data);
+      if (!result.ok) {
+        showRegistrationError(result.message, result.field);
+        if (result.code === "NOT_LOGGED_IN") showLogin();
+        return;
+      }
+      try { sessionStorage.removeItem(`eum.itemSubmission.${reportType}`); } catch { /* 저장소 접근 불가 */ }
+      location.assign(`${previewButton.dataset.completeUrl}?id=${encodeURIComponent(result.item.id)}`);
+    } catch {
+      showRegistrationError("등록 요청을 처리하지 못했어요. 같은 화면에서 다시 시도해 주세요.");
+    } finally {
+      pending = false;
+      previewButton.disabled = false;
+      previewButton.textContent = submitLabel;
+      form.removeAttribute("aria-busy");
+    }
   });
 })();

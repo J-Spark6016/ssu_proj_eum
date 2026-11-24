@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import create_app
+from app.repositories.mysql_item_repository import ItemRepositoryError
 
 KST = timezone(timedelta(hours=9))
 
@@ -27,6 +28,18 @@ def login(client, login_id="test1234", password="test1234!"):
     res = client.post("/api/auth/login", json={"loginId": login_id, "password": password})
     assert res.status_code == 200
     return client
+
+
+def test_route_matching_handles_found_item_database_failure(client, monkeypatch):
+    def unavailable(*_bounds):
+        raise ItemRepositoryError()
+
+    monkeypatch.setattr(client.application.extensions["found_item_repository"], "list_in_bbox", unavailable)
+    response = client.post("/api/routes/matches", json={
+        "visits": [{"lat": 37.5, "lng": 126.9, "start": None, "end": None}], "radius": 300,
+    })
+    assert response.status_code == 503
+    assert response.get_json()["code"] == "DB_UNAVAILABLE"
 
 
 def sample_route(**overrides):

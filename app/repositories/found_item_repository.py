@@ -1,13 +1,9 @@
-"""습득물 저장소 인터페이스와 임시 샘플 데이터.
-
-found_items 테이블 구성이 팀 협의로 정해지기 전까지 화면·매칭 개발을 위한 가짜 데이터입니다.
-협의가 끝나면 MySQL 구현(MySQLFoundItemRepository)을 추가하고 app/__init__.py에서 교체하세요.
-"""
+"""분실·습득물 조회 인터페이스와 개발 환경의 샘플 데이터."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
 
@@ -19,9 +15,12 @@ class FoundItem:
     category: str     # 종류
     status: str       # 보관 상태
     place_name: str   # 보관 장소
-    lat: float
-    lng: float
-    found_at: datetime  # 습득 일시
+    lat: float | None
+    lng: float | None
+    found_at: datetime  # 분실·습득 일시
+    province: str = ""  # 시·도 (예: 서울특별시)
+    district: str = ""  # 시·군·구 (예: 동작구)
+    report_type: str = "found"
 
     @property
     def found_at_ms(self) -> int:
@@ -34,6 +33,8 @@ class FoundItem:
             "category": self.category,
             "status": self.status,
             "placeName": self.place_name,
+            "province": self.province,
+            "district": self.district,
             "lat": self.lat,
             "lng": self.lng,
             "foundAt": self.found_at.isoformat(timespec="minutes"),
@@ -45,6 +46,37 @@ class FoundItemRepository(ABC):
     @abstractmethod
     def list_in_bbox(self, min_lat: float, max_lat: float, min_lng: float, max_lng: float) -> list[FoundItem]:
         """사각형 범위 안의 습득물. 정확한 거리 계산은 호출한 쪽(match_service)이 합니다."""
+
+    @abstractmethod
+    def search(self, filters: "ItemFilters") -> list[FoundItem]:
+        """조건에 맞는 분실·습득물을 발생일 최신순으로 돌려줍니다."""
+
+    @abstractmethod
+    def regions(self) -> list[tuple[str, str]]:
+        """목록 필터에 쓰는 등록 물품의 (시·도, 시·군·구) 조합."""
+
+
+@dataclass
+class ItemFilters:
+    """목록 검색 조건. 빈 값(None, "")은 조건 없음입니다. 날짜는 양 끝을 포함합니다."""
+    province: str = ""
+    district: str = ""
+    category: str = ""
+    start: date | None = None
+    end: date | None = None
+    limit: int = 200
+    report_type: str = ""
+
+    def matches(self, item: FoundItem) -> bool:
+        day = item.found_at.astimezone(KST).date()
+        return (
+            (not self.province or item.province == self.province)
+            and (not self.district or item.district == self.district)
+            and (not self.category or item.category == self.category)
+            and (not self.report_type or item.report_type == self.report_type)
+            and (self.start is None or day >= self.start)
+            and (self.end is None or day <= self.end)
+        )
 
 
 def _t(month: int, day: int, hour: int, minute: int) -> datetime:
@@ -67,9 +99,27 @@ SAMPLE_ITEMS = [
 ]
 
 
+# 샘플 습득물의 지역 (id → 시·군·구). 모두 서울특별시입니다.
+_SAMPLE_DISTRICTS = {1: "동작구", 2: "동작구", 3: "동작구", 4: "동작구", 5: "동작구",
+                     6: "동작구", 7: "강남구", 8: "마포구", 9: "동작구", 10: "동작구"}
+for _item in SAMPLE_ITEMS:
+    _item.province, _item.district = "서울특별시", _SAMPLE_DISTRICTS[_item.id]
+
+
 class MemoryFoundItemRepository(FoundItemRepository):
     def __init__(self, items: list[FoundItem] | None = None) -> None:
         self._items = list(items if items is not None else [])
 
     def list_in_bbox(self, min_lat, max_lat, min_lng, max_lng) -> list[FoundItem]:
-        return [i for i in self._items if min_lat <= i.lat <= max_lat and min_lng <= i.lng <= max_lng]
+        return [i for i in self._items
+                if i.report_type == "found" and i.status not in {"resolved", "반환완료"}
+                and i.lat is not None and i.lng is not None
+                and min_lat <= i.lat <= max_lat and min_lng <= i.lng <= max_lng]
+
+    def search(self, filters: ItemFilters) -> list[FoundItem]:
+        found = [i for i in self._items if filters.matches(i)]
+        found.sort(key=lambda i: (i.found_at, i.id), reverse=True)
+        return found[: filters.limit]
+
+    def regions(self) -> list[tuple[str, str]]:
+        return sorted({(i.province, i.district) for i in self._items if i.province})
