@@ -2,7 +2,8 @@
 
   GET /api/items/nearby?lat=&lng=&radius=  내 위치 주변 습득물 (반경 50~2000m, 기본 300m)
       → { radius, items: [{id, title, category, status, placeName, province, district, lat, lng, foundAt, foundAtMs, distanceM}] }
-  GET /api/items?type=&province=&district=&category=&startDate=&endDate=   목록 화면 검색 (발생일 최신순, 최대 200건)
+  GET /api/items?keyword=&type=&province=&district=&category=&startDate=&endDate=   목록·검색 화면 (발생일 최신순, 최대 200건)
+      keyword: 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소에 들어 있는 물건 (예: "검정 지갑")
       → { items: [...] }   type: "" 전체 / "found" 습득물 / "lost" 분실물
   GET /api/items/filters  필터 선택지 → { regions: {시·도: [시·군·구, ...]}, categories: [...] }
   POST /api/items                        multipart 등록 → 201 {item}
@@ -139,7 +140,8 @@ def search():
     if item_type not in ITEM_TYPES:
         return _error(400, "INVALID_TYPE", "물품 유형이 올바르지 않아요.")
     province, district, category = _text("province", 30), _text("district", 50), _text("category", 30)
-    if None in (province, district, category):
+    keyword = _text("keyword", 50)
+    if None in (province, district, category, keyword):
         return _error(400, "INVALID_FILTER", "필터 값이 너무 길어요.")
     start, end = _date("startDate"), _date("endDate")
     if start is None or end is None:
@@ -148,7 +150,8 @@ def search():
         return _error(400, "INVALID_DATE_RANGE", "종료일은 시작일과 같거나 이후여야 해요.")
 
     filters = ItemFilters(province=province, district=district, category=category,
-                          start=start or None, end=end or None, report_type=item_type)
+                          start=start or None, end=end or None, report_type=item_type,
+                          keyword=keyword)
     items = current_app.extensions["found_item_repository"].search(filters)
     return jsonify(items=[{**item.to_public_dict(), "type": item.report_type} for item in items])
 

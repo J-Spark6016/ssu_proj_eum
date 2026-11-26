@@ -87,6 +87,11 @@ class MySQLItemRepository(FoundItemRepository):
             if value:
                 where.append(f"{column} = %s")
                 params.append(value)
+        for word in filters.words:
+            # LIKE의 특수문자(%, _)를 일반 글자로 검색하도록 ! 로 이스케이프합니다. 값은 모두 %s로 넘깁니다.
+            pattern = "%" + word.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+            where.append("(title LIKE %s ESCAPE '!' OR category LIKE %s ESCAPE '!' OR place_name LIKE %s ESCAPE '!')")
+            params += [pattern, pattern, pattern]
         if filters.start is not None:
             where.append("found_at >= %s")
             params.append(datetime.combine(filters.start, time.min))

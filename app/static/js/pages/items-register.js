@@ -38,6 +38,40 @@
     return pendingSubmission.key;
   }
 
+  // 상세 장소를 Google 지도 좌표로 바꿉니다(지도 핀·이동 경로 매칭용).
+  // 키가 없거나 Geocoding API가 꺼져 있거나 6초 안에 답이 없으면 좌표 없이 등록합니다.
+  let mapsReady = null;
+  function loadMaps() {
+    const key = window.EUM_CONFIG && window.EUM_CONFIG.GOOGLE_MAPS_API_KEY;
+    if (!key) return Promise.reject(new Error("NO_KEY"));
+    if (window.google?.maps?.Geocoder) return Promise.resolve();
+    if (!mapsReady) {
+      mapsReady = new Promise((resolve, reject) => {
+        window.initEumRegisterMaps = resolve;
+        const script = document.createElement("script");
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}` +
+          "&language=ko&region=KR&loading=async&callback=initEumRegisterMaps";
+        script.async = true;
+        script.onerror = () => { mapsReady = null; reject(new Error("LOAD_FAILED")); };
+        document.head.append(script);
+      });
+    }
+    return mapsReady;
+  }
+
+  async function geocode(data) {
+    const place = (data.get(`${reportType}-place`) || "").trim();
+    if (!place) return null;
+    const address = `${data.get("province")} ${data.get("district")} ${place}`;
+    const lookup = (async () => {
+      await loadMaps();
+      const { results } = await new google.maps.Geocoder().geocode({ address, region: "KR" });
+      const location = results[0]?.geometry.location;
+      return location ? { lat: location.lat(), lng: location.lng() } : null;
+    })().catch(() => null);
+    return Promise.race([lookup, new Promise((resolve) => setTimeout(resolve, 6000, null))]);
+  }
+
   function showRegistrationError(message, field) {
     errorBox.textContent = message;
     errorBox.hidden = false;
@@ -163,6 +197,12 @@
       // 회원이 바뀌면 새로운 요청으로 취급합니다.
       data.set("submission-user", String(auth.user.id));
       data.set("submission-key", await requestKey(data));
+      // 좌표는 요청 키를 만든 뒤에 붙입니다. (좌표 변환 결과가 달라도 같은 요청으로 취급)
+      const point = await geocode(data);
+      if (point) {
+        data.set("lat", point.lat);
+        data.set("lng", point.lng);
+      }
       const result = await EumItems.register(data);
       if (!result.ok) {
         showRegistrationError(result.message, result.field);

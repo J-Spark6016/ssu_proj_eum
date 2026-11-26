@@ -66,11 +66,18 @@ class ItemFilters:
     end: date | None = None
     limit: int = 200
     report_type: str = ""
+    keyword: str = ""  # 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소 중 어딘가에 있어야 함
+
+    @property
+    def words(self) -> list[str]:
+        return self.keyword.split()[:5]
 
     def matches(self, item: FoundItem) -> bool:
         day = item.found_at.astimezone(KST).date()
+        text = f"{item.title} {item.category} {item.place_name}".lower()
         return (
-            (not self.province or item.province == self.province)
+            all(word.lower() in text for word in self.words)
+            and (not self.province or item.province == self.province)
             and (not self.district or item.district == self.district)
             and (not self.category or item.category == self.category)
             and (not self.report_type or item.report_type == self.report_type)

@@ -2,7 +2,7 @@
  * 분실·습득물 API 호출 모듈. 화면 코드는 window.EumItems의 함수만 사용합니다. (서버: app/routes/items.py)
  *
  *   EumItems.nearby(lat, lng, radius) → { ok: true, radius, items } | { ok: false, code, message }
- *   EumItems.list({type, province, district, category, startDate, endDate}) → { ok: true, items } | { ok: false, ... }
+ *   EumItems.list({keyword, type, province, district, category, startDate, endDate}) → { ok: true, items } | { ok: false, ... }
  *   EumItems.filters() → { ok: true, regions: {시·도: [시·군·구]}, categories } | { ok: false, ... }
  *
  * Live Server·파일로 열었을 때(EumAuth.mode === "mock")는 서버가 없어 SERVER_REQUIRED 오류를 돌려줍니다.

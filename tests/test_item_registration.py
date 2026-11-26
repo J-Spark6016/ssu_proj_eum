@@ -157,3 +157,17 @@ def test_completion_pages_use_registration_api(registered_client):
     for page in ("register-complete.html", "register-lost-complete.html"):
         response = registered_client.get("/app/templates/items/" + page)
         assert b'items-register-complete.js' in response.data
+
+
+@pytest.mark.parametrize("lat, lng, expected", [
+    ("37.4963211", "126.9535102", (37.4963211, 126.9535102)),  # 등록 화면이 상세 장소를 좌표로 바꿔 보낸 값
+    (None, None, (None, None)),                                 # 좌표 변환 실패 → 좌표 없이 저장
+    ("abc", "126.9", (None, None)), ("91", "126.9", (None, None)), ("nan", "126.9", (None, None)),
+])
+def test_registration_stores_geocoded_coordinates(registration_app, registered_client, lat, lng, expected):
+    data = registration_data("found")
+    if lat is not None:
+        data.update(lat=lat, lng=lng)
+    item = submit(registered_client, data).get_json()["item"]
+    stored = registration_app.extensions["item_service"].repository.rows[item["id"]]["data"]
+    assert (stored["latitude"], stored["longitude"]) == expected

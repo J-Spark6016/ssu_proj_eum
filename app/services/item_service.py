@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import math
 import re
 import warnings
 from datetime import date, datetime, time, timezone
@@ -32,6 +33,17 @@ def _text(form, field, maximum, required=True):
     return value or None
 
 
+def _coordinates(form):
+    """등록 화면이 상세 장소를 Google 지도로 변환해 보낸 lat/lng. 없거나 범위를 벗어나면 (None, None)."""
+    try:
+        lat, lng = float(form.get("lat", "")), float(form.get("lng", ""))
+    except ValueError:
+        return None, None
+    if not (math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
+        return None, None
+    return round(lat, 7), round(lng, 7)  # DB 컬럼: DECIMAL(10,7)
+
+
 def normalize_item(form):
     report_type = form.get("report-type")
     if report_type not in {"lost", "found"}:
@@ -52,8 +64,9 @@ def normalize_item(form):
         occurred_time = time.fromisoformat(raw_time) if raw_time else None
     except ValueError:
         raise ItemError(400, "INVALID_FIELD", "올바른 시간을 입력해 주세요.", f"{prefix}-time") from None
+    latitude, longitude = _coordinates(form)
     data = {"submission_key": submission_key, "report_type": report_type, "occurred_date": occurred_date,
-            "occurred_time": occurred_time, "latitude": None, "longitude": None,
+            "occurred_time": occurred_time, "latitude": latitude, "longitude": longitude,
             "consented_at": datetime.now(timezone.utc).replace(tzinfo=None)}
     for column, field, maximum, required in (
         ("title", "item-name", 100, True), ("category", "category", 30, True),
