@@ -1,3 +1,14 @@
+:root {
+  --asset-list-date-calendar: url("../../icons/list-date-calendar.svg");
+  --asset-list-filter-chevron: url("../../icons/list-filter-chevron.svg");
+  --asset-list-select-chevron: url("../../icons/list-select-chevron.svg");
+}
+:root[data-theme="dark"] {
+  --asset-list-date-calendar: url("../../icons/list-date-calendar-dark.svg");
+  --asset-list-filter-chevron: url("../../icons/list-filter-chevron-dark.svg");
+  --asset-list-select-chevron: url("../../icons/list-select-chevron-dark.svg");
+}
+
 .filters { background: var(--color-surface); }
 .filters { position: relative; padding: 32px 29px; border-radius: 20px; }
 .filters summary { cursor: pointer; list-style: none; padding-right: 85px; }

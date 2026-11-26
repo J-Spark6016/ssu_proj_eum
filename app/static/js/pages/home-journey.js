@@ -1,6 +1,5 @@
 // 홈 화면: 구글 타임라인 파일(또는 저장된 경로)로 내 이동 경로를 지도에 그리고, 경로 주변 습득물을 보여 준다.
 //  - 타임라인 파일은 브라우저에서만 분석한다. 서버에는 사용자가 "경로 저장"을 누른 경로(단순화된 좌표)만 보낸다.
-//  - 습득물은 현재 임시 샘플 데이터다. (서버: app/repositories/found_item_repository.py)
 (function () {
   var openBtn = document.getElementById("journey-open");
   var dialog = document.getElementById("journey-dialog");
@@ -451,4 +450,6 @@
     li.append(info, loadBtn, delBtn);
     return li;
   }
+
+  if (location.hash === '#journey-open') openBtn.click();
 })();

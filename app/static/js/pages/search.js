@@ -3,6 +3,7 @@
 (() => {
   const keywordInput = document.querySelector('.search-box input[name="keyword"]');
   const searchButton = document.querySelector('.search-box .search-action');
+  const sortSelect = document.querySelector('[data-item-sort]');
   const form = document.querySelector('#item-filters');
   const provinceSelect = form.querySelector('select[name="province"]');
   const districtSelect = form.querySelector('select[name="district"]');
@@ -16,7 +17,7 @@
   const count = document.querySelector('[data-search-count]');
   const template = document.querySelector('#search-card-template');
 
-  let currentKeyword = (new URLSearchParams(location.search).get('keyword') || '').trim();
+  let currentKeyword = (new URLSearchParams(location.search).get('keyword') || '').trim().slice(0, 100);
   let regions = {};
   let requestSeq = 0;
   let loading = false;
@@ -71,6 +72,7 @@
     field('placeLabel').textContent = lost ? '분실 장소' : '보관처';
     field('placeName').textContent = item.placeName;
     card.querySelector('.search-card').dataset.itemId = item.id;
+    card.querySelector('[data-item-detail]').href = EumItems.detailUrl(item.id);
     if (item.photoUrl) {
       const fallback = card.querySelector('.search-photo-fallback');
       const photo = document.createElement('img');
@@ -86,6 +88,7 @@
   }
 
   function showHeading() {
+    document.querySelector('[data-public-lookup]').href = EumItems.publicListUrl(currentKeyword);
     title.textContent = currentKeyword ? `‘${currentKeyword}’ 검색 결과` : '전체 분실·습득물';
   }
 
@@ -103,6 +106,7 @@
     const data = new FormData(form);
     const res = await EumItems.list({
       keyword: currentKeyword,
+      sort: sortSelect.value,
       type: data.get('type'),
       province: data.get('province'),
       district: districtSelect.disabled ? '' : data.get('district'),
@@ -143,6 +147,7 @@
     }
   });
   searchButton.addEventListener('click', searchKeyword);
+  sortSelect.addEventListener('change', search);
   applyButton.addEventListener('click', search);
   provinceSelect.addEventListener('change', updateDistrictOptions);
   dateInputs.forEach((input) => input.addEventListener('change', updateButtons));

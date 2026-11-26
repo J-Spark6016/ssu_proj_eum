@@ -58,7 +58,7 @@
         <div class="search-box" role="search" aria-label="통합 분실물 검색">
           <label class="search-field">
             <img data-theme-light="../../static/icons/search-input.svg" data-theme-dark="../../static/icons/search-input-dark.svg" src="../../static/icons/search-input.svg" alt="" width="22" height="22">
-            <input type="search" name="keyword" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?">
+            <input type="search" name="keyword" maxlength="100" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?">
           </label>
           <button class="button search-action" type="button" disabled>다시 검색 <span aria-hidden="true">→</span></button>
         </div>
@@ -146,10 +146,13 @@
         <div class="search-results-summary">
           <div class="search-results-heading">
             <h2 id="search-results-title"><span data-search-title>검색 결과</span> <span data-search-count></span></h2>
-            <span class="search-sort">날짜 최신순 <img data-theme-light="../../static/icons/search-sort.svg" data-theme-dark="../../static/icons/search-sort-dark.svg" src="../../static/icons/search-sort.svg" alt="" width="16" height="16"></span>
+            <select class="item-sort" data-item-sort aria-label="검색 결과 정렬">
+          <option value="latest">날짜 최신순</option><option value="oldest">날짜 오래된순</option><option value="name">물품명 가나다순</option>
+        </select>
           </div>
           <p data-search-status role="status">물건을 찾고 있어요. 잠시만 기다려 주세요.</p>
         </div>
+        <aside class="public-lookup"><p>찾던 물건이 보이지 않나요?</p><a class="button" data-public-lookup href="list.html?view=public">서울시 공공데이터 조회 <span aria-hidden="true">→</span></a></aside>
           <ul class="search-grid" data-search-list aria-label="검색 결과 목록"></ul>
           <section class="search-empty-card" data-search-empty hidden aria-labelledby="search-empty-title">
             <div class="search-empty-icon"><img data-theme-light="../../static/icons/search-empty.svg" data-theme-dark="../../static/icons/search-empty-dark.svg" src="../../static/icons/search-empty.svg" alt="" width="34" height="34"></div>
@@ -169,7 +172,7 @@
                   <p><span data-field="dateLabel">습득일</span> <time data-field="foundAt"></time></p>
                 </div>
                 <p class="search-storage"><img data-theme-light="../../static/icons/search-pin.svg" data-theme-dark="../../static/icons/search-pin-dark.svg" src="../../static/icons/search-pin.svg" alt="" width="15" height="15"> <span data-field="placeLabel">보관처</span> · <span data-field="placeName"></span></p>
-                <div class="search-card-detail">상세 정보 확인 <img data-theme-light="../../static/icons/search-arrow.svg" data-theme-dark="../../static/icons/search-arrow-dark.svg" src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></div>
+                <a class="search-card-detail" data-item-detail>상세 정보 확인 <img data-theme-light="../../static/icons/search-arrow.svg" data-theme-dark="../../static/icons/search-arrow-dark.svg" src="../../static/icons/search-arrow.svg" alt="" width="18" height="18"></a>
               </div>
             </li>
           </template>

@@ -1,0 +1,78 @@
+.detail-page {
+  width: min(100%, var(--page-width));
+  margin-inline: auto;
+  padding: 28px min(40px, var(--page-gutter)) 48px;
+  overflow-wrap: anywhere;
+}
+.detail-back { display: inline-flex; align-items: center; gap: 10px; color: var(--color-muted); }
+.detail-back span { font-size: 22px; }
+.detail-page h1 { margin-top: 12px; font-size: 32px; }
+.detail-intro { margin: 4px 0 24px; color: var(--color-muted); font-size: 18px; }
+.detail-sections { display: grid; gap: 24px; }
+.detail-panel { padding: 32px; background: var(--color-surface); border-radius: 20px; }
+.detail-panel h2 { font-size: 24px; }
+.detail-panel h3 { font-size: 20px; }
+.detail-heading, .detail-bar, .detail-actions { display: flex; align-items: center; gap: 12px; }
+.detail-heading, .detail-bar { justify-content: space-between; }
+.detail-heading h2 { font-size: 36px; line-height: 1.25; }
+.detail-status {
+  flex: none; display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 24px;
+  color: var(--color-primary); background: var(--color-bg); font-weight: 700;
+}
+.detail-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.detail-overview { display: grid; grid-template-columns: minmax(0, 430fr) minmax(0, 898fr); gap: 40px; margin-top: 26px; }
+.detail-photo { display: grid; place-items: center; aspect-ratio: 430 / 284; overflow: hidden; border-radius: 20px; background: var(--color-bg); }
+.detail-photo > img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.detail-photo > img:not([hidden]) + .detail-no-photo { display: none; }
+.detail-no-photo { display: grid; justify-items: center; gap: 4px; color: var(--color-muted); }
+.detail-no-photo strong { margin-top: 10px; font-size: 20px; }
+.detail-thumbnails { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.detail-thumbnails button { padding: 2px; background: var(--color-surface); border: 2px solid var(--color-line); border-radius: 8px; }
+.detail-thumbnails button[aria-pressed="true"] { border-color: var(--color-primary); }
+.detail-thumbnails img { display: block; width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+.detail-meta { margin: 8px 0 0; font-size: 18px; }
+.detail-meta > div { display: grid; grid-template-columns: minmax(76px, 120px) 1fr; gap: 16px; align-items: baseline; padding-block: 12px; border-bottom: 1px solid var(--color-line); }
+.detail-meta dt { font-weight: 600; color: var(--color-muted); }
+.detail-meta dd { margin: 0; }
+.detail-hint { margin-top: 12px; color: var(--color-muted); font-size: 14px; }
+.detail-description { margin-top: 16px; }
+.detail-description p, .detail-inquiry-list p { white-space: pre-wrap; }
+.detail-bar, .pickup-note { border-top: 1px solid var(--color-line); margin-top: 28px; padding-top: 28px; }
+.detail-bar p, .detail-location p, .pickup-steps p, .pickup-note p { color: var(--color-muted); line-height: 1.65; }
+.detail-actions { flex-wrap: wrap; }
+.detail-actions .button { border-radius: 10px; gap: 10px; }
+.detail-location-link::before { content: ""; width: 20px; height: 20px; background: currentColor; mask: url("../../icons/lost-register-map.svg") center / contain no-repeat; }
+.detail-secondary { color: var(--color-primary); background: var(--color-surface); border: 1px solid var(--color-line); }
+.detail-secondary:hover { background: var(--color-soft); }
+.detail-location { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 33%); gap: 32px; }
+.detail-location h3 { margin-block: 12px 16px; }
+.detail-location p { white-space: pre-line; }
+.detail-location-summary { padding: 24px; background: var(--color-bg); border-radius: 20px; }
+.detail-location-summary > div { display: flex; align-items: center; gap: 16px; }
+.detail-location-summary small, .detail-location-summary strong { display: block; }
+.detail-location-summary strong { font-size: 20px; }
+.detail-location-summary small { color: var(--color-primary); }
+.detail-location-summary p { margin-top: 20px; }
+.pickup-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin: 24px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.pickup-steps li { counter-increment: step; }
+.pickup-steps h3 { display: flex; align-items: center; gap: 12px; }
+.pickup-steps h3::before { content: counter(step); display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--color-primary); background: var(--color-bg); font-size: 16px; }
+.pickup-steps p { margin-top: 16px; font-size: 18px; }
+.pickup-note { display: flex; gap: 16px; }
+.pickup-note p { margin-top: 8px; }
+.detail-inquiry-list, .inquiry-form, .inquiry-form label { display: grid; gap: 10px; }
+.detail-inquiry-list > section { padding-block: 12px; border-bottom: 1px solid var(--color-line); }
+.inquiry-form textarea { width: 100%; padding: 12px; border: 1px solid var(--color-line); border-radius: 8px; }
+.inquiry-form .button { justify-self: start; }
+.detail-panel :is([data-inquiry-login], [data-item-edit] ~ a) { color: var(--color-primary); text-decoration: underline; }
+.detail-panel :is([data-inquiry-status], [data-manage-status]):not(:empty), [data-detail-manage] .detail-actions { margin-block: 12px; }
+@media (max-width: 760px) {
+  .detail-page { padding-block: 20px 32px; }
+  .detail-panel { padding: 20px; }
+  .detail-heading h2 { font-size: 26px; }
+  .detail-overview, .detail-location, .pickup-steps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .detail-meta > div { grid-template-columns: 80px minmax(0, 1fr); font-size: 16px; }
+  .detail-bar { align-items: flex-start; flex-direction: column; }
+  .detail-status { font-size: 14px; padding: 6px 10px; }
+}

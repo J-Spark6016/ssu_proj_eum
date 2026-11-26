@@ -15,6 +15,7 @@
       return;
     }
     const item = response.item;
+    document.querySelector('[data-registered-detail]').href = EumItems.detailUrl(item.id);
     heading.textContent = item.reportType === "found" ? "습득물이 등록되었어요" : "분실물 등록이 완료되었어요";
     intro.textContent = "입력한 정보가 저장되었습니다. 등록 번호와 물건 정보를 확인해 주세요.";
     name.textContent = item.title;

@@ -9,12 +9,13 @@
 
 실패 응답: { "code", "message" }
 """
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request
 
 from ..repositories.user_repository import UserRepositoryTimeoutError
 from ..repositories.mysql_item_repository import ItemRepositoryError
 from ..services.match_service import DEFAULT_RADIUS_M, MAX_RADIUS_M, MIN_RADIUS_M, match_items
 from ..services.route_service import RouteError, RouteService, normalize_route_data
+from .auth import session_user
 
 bp = Blueprint("journey", __name__, url_prefix="/api/routes")
 
@@ -30,10 +31,10 @@ def _error(status: int, code: str, message: str):
 
 
 def _user_id() -> int:
-    user_id = session.get("user_id")
-    if user_id is None:
+    user = session_user()
+    if user is None:
         raise RouteError(401, "NOT_LOGGED_IN", "로그인이 필요합니다.")
-    return user_id
+    return user.id
 
 
 def _json_body() -> dict:
