@@ -4,11 +4,10 @@
   if (!panel || params.get('view') !== 'public') return;
 
   document.querySelector('[data-community-items]').hidden = true;
-  document.querySelector('[data-community-tab]').removeAttribute('aria-current');
-  document.querySelector('[data-public-tab]').setAttribute('aria-current', 'page');
   panel.hidden = false;
   const form = panel.querySelector('form');
   const { keyword } = form.elements;
+  const sort = panel.querySelector('[data-item-sort]');
   const list = panel.querySelector('[data-public-list]');
   const status = panel.querySelector('[data-public-status]');
   const pager = panel.querySelector('[data-public-pages]');
@@ -22,17 +21,17 @@
   function card(item) {
     const node = panel.querySelector('#public-item-template').content.firstElementChild.cloneNode(true);
     const fields = {
-      'source-name': [item.sourceName, item.category].filter(Boolean).join(' · '), title: item.title,
+      category: item.category, title: item.title,
       'date-label': item.dateLabel, date: item.date, 'place-label': item.placeLabel,
       place: item.placeName, status: item.status, organization: item.organization,
     };
     for (const [field, value] of Object.entries(fields)) node.querySelector(`[data-${field}]`).textContent = value || '미기재';
     node.querySelector('[data-organization-row]').hidden = !item.organization;
-    const locationSearch = node.querySelector('[data-location-search]');
-    if (item.locationSearchUrl) {
-      locationSearch.href = item.locationSearchUrl;
-      locationSearch.hidden = false;
-    }
+    const link = node.querySelector('[data-map-link]');
+    const showMap = (Number.isFinite(item.lat) && Number.isFinite(item.lng)) || Boolean(item.locationQuery);
+    if (showMap) link.href = EumItems.mapUrl(item.id);
+    link.hidden = !showMap;
+    node.querySelector('[data-no-location]').hidden = showMap;
     return node;
   }
 
@@ -48,7 +47,8 @@
     list.replaceChildren();
     status.textContent = '공공 자료를 불러오고 있어요.';
     pager.hidden = true;
-    const response = await EumItems.publicFeed({ page, keyword: currentKeyword });
+    panel.querySelector('[data-community-link]').href = currentKeyword ? 'list.html?' + new URLSearchParams({ keyword: currentKeyword }) : 'list.html';
+    const response = await EumItems.publicFeed({ page, keyword: currentKeyword, sort: sort.value });
     if (request !== requestNumber) return;
     if (!response.ok) { status.textContent = response.message; return; }
     list.append(...response.items.map(card));
@@ -60,6 +60,7 @@
   }
 
   form.addEventListener('submit', (event) => { event.preventDefault(); currentKeyword = keyword.value.trim(); load(1); });
+  sort.addEventListener('change', () => load(1));
   prev.addEventListener('click', () => load(currentPage - 1));
   next.addEventListener('click', () => load(currentPage + 1));
   load(currentPage);

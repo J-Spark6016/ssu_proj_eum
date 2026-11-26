@@ -20,6 +20,19 @@
   let pending = false;
   let revision;
 
+  // 이미 등록된 지역을 제안하며, 처음 등록하는 지역도 직접 입력할 수 있습니다.
+  const districts = form.querySelector('#district-options');
+  EumItems.filters().then((result) => {
+    if (!result.ok) return;
+    const update = () => {
+      const names = result.regions[form.elements.province.value] || [];
+      districts.replaceChildren(...names.map((name) => new Option(name, name)));
+    };
+    form.elements.province.addEventListener('change', update);
+    form.addEventListener('eum:location-loaded', update);
+    update();
+  });
+
   // 재시도에는 같은 키를 사용합니다. 입력 원문 대신 해시만 세션 저장소에 둡니다.
   async function requestKey(data) {
     const snapshot = [...data.entries()].filter(([name]) => name !== "photos");

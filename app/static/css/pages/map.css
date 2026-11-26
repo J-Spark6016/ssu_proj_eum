@@ -12,7 +12,7 @@
 .map-explore { margin-top: 24px; display: grid; gap: 16px; }
 .map-public-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
 .map-public-controls :is(label, [data-public-legend]) { display: inline-flex; align-items: center; gap: 6px; }
-.map-public-controls a, .map-location-search { color: var(--color-primary); text-decoration: underline; }
+.map-public-controls a { color: var(--color-primary); text-decoration: underline; }
 .map-legend-dot.is-public { background: #6451aa; }
 .map-viewport { height: 660px; position: relative; overflow: hidden; border-radius: 24px; isolation: isolate; background: var(--color-soft); }
 [data-map-canvas] { position: absolute; inset: 0; }
@@ -60,6 +60,8 @@
 .map-help h2 { font-size: 16px; font-weight: 600; }
 .map-help p { font-size: 14px; color: var(--color-muted); margin-top: 2px; }
 .map-help a { font-size: 15px; font-weight: 600; color: var(--color-primary); white-space: nowrap; }
+.map-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.map-help-actions .button { color: var(--color-on-button); }
 @media (max-width: 1050px) {
   .map-item-list { grid-auto-columns: calc((100% - 12px) / 2); }
   .map-heading > .button { right: 0; }

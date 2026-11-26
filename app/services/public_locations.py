@@ -6,13 +6,13 @@ import gzip
 from pathlib import Path
 import re
 from unicodedata import normalize
-from urllib.parse import urlencode
 
 
 LOCATION_FILE = Path(__file__).resolve().parents[1] / "data" / "public_transport_locations.csv.gz"
 _UNSPECIFIED_PLACES = {
     "미상", "미기재", "미입력", "없음", "기타", "회사", "회사내", "사무실", "영업소",
     "차고지", "본사", "역앞", "정류소", "정류장", "정류장옆",
+    "분실센터", "유실물센터", "분실물센터", "회사내분실센터", "회사내분실물센터", "경찰서", "파출소",
 }
 
 
@@ -42,7 +42,7 @@ def public_position(item):
     return None
 
 
-def public_search_url(item):
+def public_location_query(item):
     for field in ("placeName", "organization"):
         place = item[field]
         if not re.fullmatch(r"[가-힣A-Za-z0-9 ().·-]{2,100}", place):
@@ -51,6 +51,5 @@ def public_search_url(item):
             continue
         if re.search(r"0\d{1,2}[ .()-]*\d{3,4}[ .()-]*\d{4}|\d{9,}", place):
             continue
-        query = urlencode({"api": "1", "query": place})
-        return f"https://www.google.com/maps/search/?{query}"
+        return place
     return ""

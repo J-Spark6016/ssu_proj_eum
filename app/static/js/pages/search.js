@@ -3,6 +3,7 @@
 (() => {
   const keywordInput = document.querySelector('.search-box input[name="keyword"]');
   const searchButton = document.querySelector('.search-box .search-action');
+  const sortSelect = document.querySelector('[data-item-sort]');
   const form = document.querySelector('#item-filters');
   const provinceSelect = form.querySelector('select[name="province"]');
   const districtSelect = form.querySelector('select[name="district"]');
@@ -87,6 +88,7 @@
   }
 
   function showHeading() {
+    document.querySelector('[data-public-lookup]').href = EumItems.publicListUrl(currentKeyword);
     title.textContent = currentKeyword ? `‘${currentKeyword}’ 검색 결과` : '전체 분실·습득물';
   }
 
@@ -104,6 +106,7 @@
     const data = new FormData(form);
     const res = await EumItems.list({
       keyword: currentKeyword,
+      sort: sortSelect.value,
       type: data.get('type'),
       province: data.get('province'),
       district: districtSelect.disabled ? '' : data.get('district'),
@@ -144,6 +147,7 @@
     }
   });
   searchButton.addEventListener('click', searchKeyword);
+  sortSelect.addEventListener('change', search);
   applyButton.addEventListener('click', search);
   provinceSelect.addEventListener('change', updateDistrictOptions);
   dateInputs.forEach((input) => input.addEventListener('change', updateButtons));

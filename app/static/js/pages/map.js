@@ -36,6 +36,8 @@
   let userMarker = null;
   let programmaticMove = false; // 코드가 지도를 옮기는 중이면 "다시 검색" 버튼을 띄우지 않습니다.
   let requestSeq = 0;
+  const targetId = new URLSearchParams(location.search).get('item');
+  let viewingTarget = Boolean(targetId);
 
   function emit(name, detail) {
     page.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
@@ -99,7 +101,12 @@
     }
     if (mapFailed) return;
     map = createMap(DEFAULT_CENTER, DEFAULT_ZOOM);
-    google.maps.event.addListenerOnce(map, 'idle', () => search());
+    google.maps.event.addListenerOnce(map, 'idle', () => {
+      if (viewingTarget) {
+        renderMarkers();
+        if (selectedId) selectItem(selectedId);
+      } else if (!requestSeq) search();
+    });
   }
 
   window.addEventListener('eum:maps-unavailable', () => failMap('Google 지도 키를 확인하지 못했어요. 목록으로 결과를 보여 드릴게요.'));
@@ -112,7 +119,8 @@
     researchButton.hidden = true;
     page.querySelector('.map-zoom').hidden = true;
     showNotice(message);
-    search();
+    if (!viewingTarget) search();
+    else if (selectedId) panel.querySelector('[data-detail-note]').textContent = message;
   }
 
   // 다크 모드 전환: colorScheme은 바꿀 수 없어서 같은 위치로 지도를 새로 만들고 핀을 옮겨 붙입니다.
@@ -189,15 +197,11 @@
 
     const lost = isLost(item);
     fillFields(panel, { ...item, storagePlace: item.sourceUrl ? item.storagePlace : `${lost ? '분실 장소' : '보관 장소'} · ${item.storagePlace || '정보 없음'}` });
-    panel.querySelector('[data-detail-note]').textContent = item.sourceUrl ? (item.locationLabel || '지도 위치 미확인')
+    panel.querySelector('[data-detail-note]').textContent = item.sourceUrl ? (hasPoint(item) ? item.locationLabel : '지도 위치 미확인')
       : (lost ? '이 물건을 보셨다면 습득물로 등록해 주인에게 알려 주세요.' : '방문 전 보관 장소에 물건이 있는지 먼저 확인하세요.');
     detailButton.dataset.itemId = id;
     detailButton.href = item.sourceUrl || EumItems.detailUrl(id);
     detailButton.textContent = item.sourceUrl ? '공식 데이터 출처 →' : '상세 정보 보기 →';
-    const locationSearch = panel.querySelector('[data-location-search]');
-    locationSearch.hidden = !item.locationSearchUrl || (map && hasPoint(item));
-    if (!locationSearch.hidden) locationSearch.href = item.locationSearchUrl;
-    else locationSearch.removeAttribute('href');
     panel.dataset.itemId = id;
     panel.hidden = false;
 
@@ -205,7 +209,9 @@
       node.setAttribute('aria-pressed', String(node.dataset.itemId === id));
     });
     updateMarkerIcons();
-    if (map && hasPoint(item)) moveMap(() => map.panTo({ lat: item.lat, lng: item.lng }));
+    if (map && hasPoint(item)) centerOnItem(item);
+    else if (map && item.locationQuery) locatePublicItem(item);
+    else if (mapFailed) panel.querySelector('[data-detail-note]').textContent = notice.textContent;
 
     // 선택한 카드가 목록의 가로 스크롤 안에서 보이게 합니다. (페이지 위치는 그대로)
     if (card) {
@@ -215,6 +221,59 @@
     }
     emit('eum:map-selection', { id });
     return true;
+  }
+
+  function centerOnItem(item) {
+    moveMap(() => {
+      if (viewingTarget) map.setZoom(16);
+      map.setCenter({ lat: item.lat, lng: item.lng });
+      if (window.matchMedia('(max-width: 700px)').matches) map.panBy(0, 110);
+    });
+    if (viewingTarget) researchButton.hidden = false;
+  }
+
+  async function locatePublicItem(item) {
+    const note = panel.querySelector('[data-detail-note]');
+    note.textContent = '등록된 장소의 위치를 확인하고 있어요.';
+    item.lookup ??= new google.maps.Geocoder().geocode({
+      address: item.locationQuery, componentRestrictions: { country: 'KR' }, region: 'KR',
+    }).catch(() => null);
+    const response = await item.lookup;
+    if (!map || items.get(String(item.id)) !== item || selectedId !== String(item.id)) return;
+    const candidates = response?.results.filter(result => !result.partial_match &&
+      result.types.some(type => ['street_address', 'premise', 'subpremise', 'establishment', 'point_of_interest',
+        'transit_station', 'bus_station', 'train_station', 'subway_station'].includes(type))) || [];
+    if (candidates.length !== 1) {
+      note.textContent = '정확한 위치를 확인할 수 없어요. 등록된 보관 장소를 참고해 주세요.';
+      return;
+    }
+    Object.assign(item, candidates[0].geometry.location.toJSON());
+    note.textContent = item.locationLabel;
+    selectionTrigger?.querySelector('[data-no-pin]')?.setAttribute('hidden', '');
+    renderMarkers();
+    centerOnItem(item);
+  }
+
+  async function openTarget() {
+    const seq = ++requestSeq;
+    const fromPublic = targetId.startsWith('seoul:');
+    publicToggle.checked = fromPublic;
+    page.querySelector('[data-public-legend]').hidden = !fromPublic;
+    page.querySelector('[data-public-list-link]').hidden = !fromPublic;
+    resultsTitle.textContent = '선택한 물품';
+    regionText.textContent = '물품을 불러오는 중…';
+    const response = fromPublic ? await EumItems.publicFeed({ item: targetId }) :
+      (/^[1-9]\d*$/.test(targetId) && await EumItems.detail(targetId));
+    if (seq !== requestSeq) return;
+    regionText.textContent = '';
+    if (!response?.ok) {
+      emptyText.textContent = response?.message || '선택한 물품을 찾을 수 없어요.';
+      if (!mapFailed) showNotice(emptyText.textContent);
+      return;
+    }
+    appendItem(toCardItem(response.item));
+    renderMarkers();
+    selectItem(targetId);
   }
 
   // item: {id, type, name, category, status, storagePlace, foundDate, region, lat, lng, photo?}
@@ -260,7 +319,7 @@
         region: apiItem.status, foundDate: apiItem.date, dateLabel: apiItem.dateLabel,
         storagePlace: [apiItem.placeName, apiItem.organization].filter(Boolean).join(' · '),
         lat: apiItem.lat, lng: apiItem.lng, locationLabel: apiItem.locationLabel,
-        locationSearchUrl: apiItem.locationSearchUrl,
+        locationQuery: apiItem.locationQuery,
       };
     }
     const lost = apiItem.type === 'lost';
@@ -314,6 +373,12 @@
     }
 
     const seq = ++requestSeq;
+    if (viewingTarget) {
+      viewingTarget = false;
+      const url = new URL(location.href);
+      url.searchParams.delete('item');
+      history.replaceState(null, '', url);
+    }
     researchButton.hidden = true;
     if (!mapFailed) showNotice('');
     results.setAttribute('aria-busy', 'true');
@@ -475,5 +540,6 @@
   syncDates();
   setResultsState();
   loadFilterOptions();
+  if (viewingTarget) openTarget();
   initMap();
 })();

@@ -2,12 +2,64 @@
   const body = document.querySelector('[data-detail-body]');
   const message = document.querySelector('[data-detail-message]');
   const id = new URLSearchParams(location.search).get('id');
+  const back = document.querySelector('[data-detail-back]');
+  if (document.referrer) {
+    const previous = new URL(document.referrer);
+    if (previous.origin === location.origin && /\/(items\/(list|search)|map\/index)\.html$/.test(previous.pathname)) {
+      back.href = previous.href;
+      if (previous.pathname.endsWith('/map/index.html')) back.lastChild.textContent = ' 지도로 돌아가기';
+      back.addEventListener('click', (event) => {
+        if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const navigation = window.navigation;
+        const priorEntry = navigation?.entries()[navigation.currentEntry.index - 1];
+        if (priorEntry?.url !== previous.href) return;
+        event.preventDefault();
+        history.back();
+      });
+    }
+  }
 
   function show(field, value) {
     body.querySelector(`[data-detail="${field}"]`).textContent = value || '—';
   }
 
   function isResolved(status) { return ['resolved', '반환완료', '찾기완료'].includes(status); }
+
+  function showStatus(status) {
+    const labels = { '보관중': '보관 중', '분실신고': '분실 신고', '반환완료': '반환 완료', '찾기완료': '찾기 완료', resolved: '완료' };
+    show('status', labels[status] || status);
+  }
+
+  function showPhotos(item) {
+    const photo = body.querySelector('[data-detail-photo]');
+    const strip = body.querySelector('[data-detail-thumbnails]');
+    function select(button) {
+      for (const thumb of strip.children) thumb.setAttribute('aria-pressed', String(thumb === button));
+      photo.alt = button.getAttribute('aria-label');
+      photo.src = button.dataset.url;
+      photo.hidden = false;
+    }
+    for (const [index, url] of item.photoUrls.entries()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.url = url;
+      button.setAttribute('aria-label', `${item.title} 사진 ${index + 1}`);
+      const thumbnail = document.createElement('img');
+      thumbnail.alt = '';
+      thumbnail.src = url;
+      button.append(thumbnail);
+      button.addEventListener('click', () => select(button));
+      strip.append(button);
+    }
+    strip.hidden = strip.childElementCount < 2;
+    photo.addEventListener('error', () => {
+      strip.querySelector('[aria-pressed="true"]')?.remove();
+      strip.hidden = strip.childElementCount < 2;
+      if (strip.firstElementChild) select(strip.firstElementChild);
+      else photo.hidden = true;
+    });
+    if (strip.firstElementChild) select(strip.firstElementChild);
+  }
 
   async function enableManagement(item) {
     if (!(await EumItems.editable(id)).ok) return;
@@ -23,7 +75,7 @@
       const response = await EumItems.resolve(id);
       resolve.disabled = remove.disabled = false;
       if (!response.ok) { status.textContent = response.message; return; }
-      show('status', response.status);
+      showStatus(response.status);
       item.status = response.status;
       status.textContent = '처리 상태를 변경했어요.';
       resolve.hidden = true;
@@ -114,28 +166,39 @@
     const lost = item.type === 'lost';
     document.title = `E:UM · ${item.title}`;
     show('title', item.title);
-    show('category', `${lost ? '분실물' : '습득물'} · ${item.category}`);
-    show('status', item.status);
+    show('category', item.category);
+    showStatus(item.status);
     show('date-label', lost ? '분실일' : '습득일');
-    show('date', item.foundAt.slice(0, 10));
-    show('region', [item.province, item.district].filter(Boolean).join(' '));
-    show('place-label', lost ? '분실 장소' : '보관 장소');
+    show('date', item.foundAt.slice(0, 10).replaceAll('-', '.'));
+    const region = [item.province, item.district].filter(Boolean).join(' ');
+    const placeLabel = lost ? '분실 장소' : '보관 장소';
+    show('region', region);
+    show('place-label', placeLabel);
     show('place', item.placeName);
-    if (!lost && item.locationDetail && item.locationDetail !== item.placeName) {
-      body.querySelector('[data-discovery]').hidden = false;
-      show('location', item.locationDetail);
+    show('location', item.locationDetail || region);
+    body.querySelector('[data-discovery]').hidden = lost;
+    show('location-heading', placeLabel);
+    show('place-action', placeLabel + ' 확인');
+    show('location-name', item.placeName);
+    show('location-summary', item.placeName);
+    const mapLink = body.querySelector('[data-map-link]');
+    if (Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+      mapLink.href = EumItems.mapUrl(item.id);
+      mapLink.textContent = lost ? '분실 장소 지도에서 보기' : '발견 장소 지도에서 보기';
+      mapLink.hidden = false;
     }
-    show('description', item.description || '등록된 특징이 없어요.');
-    const photos = body.querySelector('[data-detail-photos]');
-    for (const url of item.photoUrls) {
-      const photo = document.createElement('img');
-      photo.alt = `${item.title} 사진 ${photos.childElementCount + 1}`;
-      photo.loading = 'lazy';
-      photo.addEventListener('error', () => { photo.remove(); photos.hidden = !photos.childElementCount; });
-      photo.src = url;
-      photos.append(photo);
+    show('visit-note', lost ? '물건을 발견했다면 등록된 특징과 분실 장소를 확인해 주세요.' : '방문 전, 보관 장소에 수령 가능 여부를 확인해 주세요.');
+    show('location-note', lost ? '작성자가 마지막으로 물건을 확인한 장소입니다.' : '보관 중인 분에게 먼저 문의해 주세요.\n현재 보관 여부와 수령 가능한 일정·장소를 확인한 뒤 방문해 주세요.');
+    show('location-hint', lost ? '물품을 발견한 장소와 다를 수 있습니다.' : '등록된 위치와 실제 물품 수령 장소는 다를 수 있습니다. 정확한 수령 장소는 문의 시 확인해 주세요.');
+    if (lost) {
+      document.querySelector('[data-detail-intro]').textContent = '분실 장소와 물건의 특징을 확인해 주세요.';
+      for (const element of body.querySelectorAll('[data-found-only]')) element.hidden = true;
     }
-    photos.hidden = !photos.childElementCount;
+    if (item.description) {
+      body.querySelector('[data-description]').hidden = false;
+      show('description', item.description);
+    }
+    showPhotos(item);
     if (item.contact) {
       body.querySelector('[data-detail-contact]').hidden = false;
       show('contact', [item.contact.name, item.contact.phone, item.contact.email].filter(Boolean).join(' · '));

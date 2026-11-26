@@ -36,6 +36,7 @@ from .auth import session_user
 bp = Blueprint("items", __name__, url_prefix="/api/items")
 
 ITEM_TYPES = ("", "found", "lost")
+SORT_ORDERS = ("latest", "oldest", "name")
 
 
 def _user_id():
@@ -237,6 +238,9 @@ def _bounds():
 
 @bp.get("")
 def search():
+    sort = request.args.get("sort", "latest")
+    if sort not in SORT_ORDERS:
+        return _error(400, "INVALID_SORT", "정렬 기준을 확인해 주세요.")
     item_type = request.args.get("type", "")
     if item_type not in ITEM_TYPES:
         return _error(400, "INVALID_TYPE", "물품 유형이 올바르지 않아요.")
@@ -252,13 +256,14 @@ def search():
 
     filters = ItemFilters(province=province, district=district, category=category, start=start or None,
                           end=end or None, report_type=item_type, terms=tuple(keyword.split()), bounds=_bounds(),
-                          active_only=request.args.get("active") == "1")
+                          active_only=request.args.get("active") == "1", sort=sort)
     mine = request.args.get("mine") == "1"
     if mine:
         items = current_app.extensions["item_service"].list_owned(_user_id(), filters)
     else:
         items = current_app.extensions["found_item_repository"].search(filters)
-    response = jsonify(items=[{**item.to_public_dict(), "type": item.report_type} for item in items])
+    response = jsonify(items=[{**item.to_public_dict(), "type": item.report_type, "locationDetail": item.location_detail}
+                              for item in items])
     if mine:
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -268,6 +273,9 @@ def search():
 def public_feed():
     if request.args.get("source", SEOUL_SOURCE) != SEOUL_SOURCE:
         return _error(400, "INVALID_SOURCE", "서울시 대중교통 습득물만 조회할 수 있어요.")
+    sort = request.args.get("sort", "latest")
+    if sort not in SORT_ORDERS:
+        return _error(400, "INVALID_SORT", "정렬 기준을 확인해 주세요.")
     try:
         page = int(request.args.get("page", "1"))
     except ValueError:
@@ -286,10 +294,15 @@ def public_feed():
     start = start.isoformat() if start else ""
     end = end.isoformat() if end else ""
     try:
-        if on_map:
+        if "item" in request.args:
+            item = service.get(request.args["item"])
+            if item is None:
+                return _error(404, "ITEM_NOT_FOUND", "현재 서울시 자료에서 이 물품을 찾을 수 없어요.")
+            result = {"item": item}
+        elif on_map:
             result = service.map_list(start, end, _bounds())
         else:
-            result = service.list(page, keyword, start, end)
+            result = service.list(page, keyword, start, end, sort)
     except PublicDataNotConfigured:
         return _error(503, "PUBLIC_SOURCE_NOT_CONFIGURED", "SEOUL_OPEN_DATA_KEY에 서울 열린데이터광장에서 발급받은 인증키를 입력해 주세요.")
     except PublicDataError:

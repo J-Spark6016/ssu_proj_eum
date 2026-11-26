@@ -155,6 +155,14 @@ def test_keyword_combines_with_filters_and_rejects_long_input(client):
     assert search(client, keyword="가" * 101).status_code == 400
 
 
+def test_sorted_keyword_results(client):
+    latest = titles(search(client, keyword="동작구 지갑"))
+    assert len(latest) == 2
+    assert titles(search(client, keyword="동작구 지갑", sort="oldest")) == latest[::-1]
+    assert titles(search(client, keyword="동작구 지갑", sort="name")) == sorted(latest)
+    assert search(client, sort="other").status_code == 400
+
+
 # ── 지도에서 찾기: 지도 화면 범위(bbox) 검색 ──
 DONGJAK_BOUNDS = {"minLat": 37.49, "maxLat": 37.52, "minLng": 126.93, "maxLng": 126.97}
 

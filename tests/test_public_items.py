@@ -1,5 +1,4 @@
 import json
-from urllib.parse import parse_qs, urlsplit
 
 from app import create_app
 from app.services import public_items
@@ -20,7 +19,7 @@ def test_seoul_feed_filters_and_uses_only_display_fields(monkeypatch):
         requests.append(url)
         return json.dumps({"lostArticleInfo": {"RESULT": {"CODE": "INFO-000"}, "row": [
             {"LOST_MNG_NO": 43, "LOST_NM": "검정 지갑", "LOST_STTS": "보관중", "REG_YMD": "20261124",
-             "CSTD_PLC": "영업소", "RCPL": "테스트교통", "LOST_RGTR_ID": "private-id", "LGS_DTL_CN": "private notes"},
+             "CSTD_PLC": "회사내 분실센터", "RCPL": "테스트교통", "LOST_RGTR_ID": "private-id", "LGS_DTL_CN": "private notes"},
             {"LOST_MNG_NO": 42, "LOST_NM": "파란 우산", "REG_YMD": "20261123"},
         ]}}).encode()
 
@@ -31,6 +30,7 @@ def test_seoul_feed_filters_and_uses_only_display_fields(monkeypatch):
     item, = seoul.get_json()["items"]
     assert item["id"] == "seoul:43" and item["type"] == "found" and item["date"] == "2026-11-24"
     assert item["source"] == "seoul"
+    assert item["locationQuery"] == "테스트교통" and item["locationLabel"] == "수령 업체명 기준"
     assert b"private" not in seoul.data
     removed = client.get("/api/items/public-feed?source=police")
     assert removed.status_code == 400 and removed.get_json()["code"] == "INVALID_SOURCE"
@@ -59,11 +59,28 @@ def test_public_map_uses_bundled_coordinates_and_keeps_unmatched_items(monkeypat
     assert 37.51 < bag["lat"] < 37.52 and bag["locationLabel"] == "보관 장소 기준"
     assert 37.28 < cap["lat"] < 37.30 and cap["locationLabel"] == "수령 업체 기준"
     assert "lat" not in umbrella and "lat" not in glasses
-    link = urlsplit(umbrella["locationSearchUrl"])
-    assert link.netloc == "www.google.com" and parse_qs(link.query) == {"api": ["1"], "query": ["동작역"]}
-    assert not glasses["locationSearchUrl"]
+    assert umbrella["locationQuery"] == "동작역"
+    assert not glasses["locationQuery"]
+    assert all("locationSearchUrl" not in row for row in response.get_json()["items"])
     matches = client.get(url.replace("south=37.2", "south=37.50")).get_json()["items"]
     assert [item["title"] for item in matches] == ["지갑", "우산", "가방", "안경"]
+
+
+def test_public_sort_and_map_link_work_beyond_first_page(monkeypatch):
+    rows = [{"LOST_MNG_NO": i, "LOST_NM": f"지갑 {25 - i:02d}", "REG_YMD": f"202611{i:02d}",
+             "CSTD_PLC": "노들역"} for i in range(1, 25)]
+    monkeypatch.setattr(public_items, "_download", lambda _: json.dumps(
+        {"lostArticleInfo": {"RESULT": {"CODE": "INFO-000"}, "row": rows}}).encode())
+    client = _client(SEOUL_OPEN_DATA_KEY="test")
+    url = "/api/items/public-feed"
+    first = client.get(url + "?sort=oldest").get_json()["items"][0]
+    assert first["id"] == "seoul:1"
+    last_page = client.get(url + "?page=2&sort=name&keyword=지갑").get_json()["items"]
+    assert first == last_page[-1]
+    assert client.get(url, query_string={"item": first["id"]}).get_json()["item"] == first
+    assert 37.51 < first["lat"] < 37.52
+    assert client.get(url + "?item=seoul:missing").status_code == 404
+    assert client.get(url + "?sort=oops").status_code == 400
 
 
 def test_public_api_configuration_and_validation_do_not_affect_community_items():

@@ -1,3 +1,10 @@
+:root {
+  --asset-search-clear: url("../../icons/search-clear.svg");
+}
+:root[data-theme="dark"] {
+  --asset-search-clear: url("../../icons/search-clear-dark.svg");
+}
+
 .search-intro { background: var(--color-soft); }
 .search-intro-inner { display: grid; gap: 20px; padding-block: 28px 40px; }
 .search-intro h1 { font-size: clamp(28px, 4vw, 36px); overflow-wrap: anywhere; }

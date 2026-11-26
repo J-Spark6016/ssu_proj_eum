@@ -1,6 +1,22 @@
+:root {
+  --asset-register-category: url("../../icons/register-category.svg");
+  --asset-register-calendar: url("../../icons/register-calendar.svg");
+  --asset-register-clock: url("../../icons/register-clock.svg");
+  --asset-register-region: url("../../icons/register-region.svg");
+}
+:root[data-theme="dark"] {
+  --asset-register-category: url("../../icons/register-category-dark.svg");
+  --asset-register-calendar: url("../../icons/register-calendar-dark.svg");
+  --asset-register-clock: url("../../icons/register-clock-dark.svg");
+  --asset-register-region: url("../../icons/register-region-dark.svg");
+}
+
+.register-page { --color-register-bg: var(--color-bg); }
 .register-page, .register-complete { background: var(--color-register-bg); }
 .register-page > .container { padding-block: 32px 64px; }
 .register-page h1, .register-complete h1 { font-size: clamp(30px, 4vw, 40px); }
+.lost-register h1 { font-size: clamp(30px, 4vw, 36px); }
+.lost-register > .container { padding-bottom: 48px; }
 .register-intro { margin-top: 8px; color: var(--color-muted); font-size: 18px; }
 .register-notes {
   display: flex;
@@ -17,25 +33,30 @@
 
 .register-card {
   background: var(--color-surface);
-  border-radius: var(--radius-card);
+  border-radius: 20px;
   padding: 32px;
   margin-bottom: 24px;
 }
 .register-card h2 { display: flex; align-items: center; gap: 16px; font-size: 24px; }
 .register-card h2 span, .register-next li span { color: var(--color-primary); font-size: 16px; font-weight: 700; }
+.register-card h2 span { min-width: 28px; text-align: center; }
 .register-description { margin-top: 8px; color: var(--color-muted); font-size: 14px; }
-.register-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px; }
+.register-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 24px; margin-top: 28px; }
 .register-wide { grid-column: 1 / -1; }
 .register-field { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .register-field > label, .register-card legend { font-weight: 700; }
-.register-field > input, .register-field select, .register-textarea, .lost-register-place input {
+.register-field > input, .register-field select, .register-date-input input, .register-textarea, .lost-register-place input {
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-button);
-  background-color: var(--color-surface);
+  border-radius: 8px;
+  background-color: var(--color-input);
   width: 100%;
   min-width: 0;
 }
-.register-field > input, .register-field select, .lost-register-place input { min-height: 52px; padding: 10px 16px; color: var(--color-ink); }
+.register-field > input, .register-field select, .register-date-input input, .lost-register-place input { min-height: 52px; padding: 10px 16px; color: var(--color-ink); }
+.register-date-input { position: relative; }
+.register-date-input span { display: none; pointer-events: none; }
+.register-date-input input.is-empty:not(:focus) + span { display: block; position: absolute; top: 50%; left: 16px; transform: translateY(-50%); color: var(--color-muted); }
+.register-date-input input.is-empty:not(:focus)::-webkit-datetime-edit { opacity: 0; }
 .register-field select { appearance: none; padding-right: 44px; }
 .register-field select, .register-field input[type="date"], .register-field input[type="time"] {
   background-repeat: no-repeat;
@@ -51,7 +72,7 @@
 .register-field select:invalid { color: var(--color-muted); }
 .register-field input::placeholder, .register-field textarea::placeholder { color: var(--color-muted); opacity: 1; }
 .register-field select:focus-visible { outline: 2px solid var(--color-primary); }
-.register-textarea { overflow: hidden; }
+.register-textarea { overflow: hidden; border-radius: 18px; }
 .register-textarea:focus-within { border-color: var(--color-primary); }
 .register-textarea textarea:focus { outline: none; }
 .register-textarea textarea {
@@ -69,13 +90,14 @@
 .register-card fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .register-card legend { padding: 0; margin-bottom: 8px; }
 .register-options { display: flex; flex-wrap: wrap; gap: 12px 32px; }
-.register-card :is([type="radio"], [type="checkbox"]) { accent-color: var(--color-primary); margin: 0 4px 0 0; vertical-align: middle; }
+.register-card :is([type="radio"], [type="checkbox"]) { width: 20px; height: 20px; accent-color: var(--color-primary); margin: 0 4px 0 0; vertical-align: middle; }
 .register-options + p { margin-top: 8px; }
 
 .register-callout, .register-consent, .register-photo-zone { background: var(--color-register-bg); }
 .register-callout, .register-consent { padding: 16px; border-radius: var(--radius-button); }
 .register-callout { color: var(--color-muted); font-size: 14px; }
 .register-consent label { font-weight: 700; }
+.register-consent { padding: 20px; }
 .register-consent label span { color: var(--color-primary); }
 .register-consent .register-help { margin-top: 8px; }
 .register-photo-zone {
@@ -111,6 +133,7 @@
 .register-secondary { background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); }
 .register-bottom .register-secondary { min-width: 148px; }
 .register-submit { min-width: 260px; }
+.register-bottom .button { min-height: 56px; border-radius: 16px; font-size: 18px; }
 
 .register-complete > .container { max-width: calc(1120px + 2 * var(--page-gutter)); padding-block: 64px; }
 .register-complete-heading { text-align: center; }
@@ -142,7 +165,10 @@
 .lost-register-notice img { flex: none; }
 .lost-register-place { display: flex; flex-wrap: wrap; gap: 12px; }
 .lost-register-place input { flex: 1 1 240px; }
-.lost-register-place .button { gap: 8px; }
+.lost-register-place .button { gap: 8px; min-width: 180px; border-radius: 8px; }
+.register-place-label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.register-place-label label { font-weight: 700; }
+.register-map-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-primary); background: none; border: 0; padding: 0; font-size: 14px; }
 #lost-place-help { display: flex; align-items: center; gap: 8px; }
 .lost-register-complete > .container { padding-block: 56px; }
 .lost-register-complete h1 { font-size: clamp(28px, 4vw, 36px); }

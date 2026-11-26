@@ -63,6 +63,8 @@
   const reply = (id, inquiryId, message) => write('POST', `${inquiryPath(id)}/${encodeURIComponent(inquiryId)}/reply`, { message });
   const detail = (id) => get(`/api/items/public/${encodeURIComponent(id)}`);
   const detailUrl = (id) => `../items/detail.html?id=${encodeURIComponent(id)}`;
+  const mapUrl = (id) => `../map/index.html?item=${encodeURIComponent(id)}#item-map`;
+  const publicListUrl = (keyword) => 'list.html?' + new URLSearchParams(keyword ? {view: 'public', keyword} : {view: 'public'});
   const nearby = (lat, lng, radius) => get("/api/items/nearby", { lat, lng, radius });
   const list = (filters) => get("/api/items", filters);
   const publicFeed = (filters) => get("/api/items/public-feed", filters);
@@ -71,11 +73,12 @@
   function card(item) {
     return {
       id: item.id, type: item.type, name: item.title, category: item.category, status: item.status,
+      lat: item.lat, lng: item.lng,
       foundDate: item.foundAt.slice(0, 10).replaceAll('-', '.'), storagePlace: item.placeName,
-      foundPlace: [item.province, item.district].filter(Boolean).join(' '), photo: item.photoUrl,
+      foundPlace: item.locationDetail || [item.province, item.district].filter(Boolean).join(' ') || '—', photo: item.photoUrl,
     };
   }
 
   window.EumItems = { nearby, list, publicFeed, filters, register, registration, detail, detailUrl, card, editable, edit, resolve, remove,
-    inquiries, inquire, reply };
+    inquiries, inquire, reply, mapUrl, publicListUrl };
 })();

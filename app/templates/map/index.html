@@ -87,7 +87,7 @@
         <span data-public-legend hidden><span class="map-legend-dot is-public" aria-hidden="true"></span>공공 습득물 보관·수령 위치 · <a href="../info/guide.html#public-location-sources">좌표 출처</a></span>
         <a data-public-list-link href="../items/list.html?view=public" hidden>공공데이터 목록</a>
       </div>
-      <div class="map-viewport">
+      <div class="map-viewport" id="item-map">
         <!-- Google 지도(map.js)가 이 컨테이너에 그려집니다. 불러오지 못하면 아래 이미지와 안내가 남습니다. -->
         <div id="find-map-canvas" data-map-canvas><img class="map-image" data-theme-light="../../static/images/find-map.png" data-theme-dark="../../static/images/find-map-dark.png" src="../../static/images/find-map.png" alt=""></div>
         <p class="map-notice" data-map-notice role="status" hidden></p>
@@ -103,7 +103,6 @@
           <p class="map-detail-region" data-field="region"></p>
           <p class="map-detail-note" data-detail-note>방문 전 보관 장소에 물건이 있는지 먼저 확인하세요.</p>
           <a class="button" data-item-detail>상세 정보 보기 →</a>
-          <a class="map-location-search" data-location-search target="_blank" rel="noopener noreferrer" hidden>Google 지도에서 검색 ↗</a>
         </section>
       </div>
       <section class="map-results" data-item-results data-state="empty" aria-labelledby="nearby-title">
@@ -127,7 +126,7 @@
         </button>
       </li>
     </template>
-    <aside class="map-help"><div><h2>찾는 물건이 보이지 않나요?</h2><p>검색 지역을 넓히거나, 분실물을 등록해 소중한 물건을 찾을 단서를 남겨보세요.</p></div><a href="../items/register-lost.html">분실물 등록하기 →</a></aside>
+    <aside class="map-help"><div><h2>찾던 물건이 보이지 않나요?</h2><p>서울시 대중교통 습득물을 조회하거나 분실물을 등록할 수 있어요.</p></div><div class="map-help-actions"><a class="button" href="../items/list.html?view=public">서울시 공공데이터 조회</a><a href="../items/register-lost.html">분실물 등록하기 →</a></div></aside>
 </main>
 <footer class="site-footer">
   <div class="container footer-inner">

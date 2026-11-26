@@ -76,30 +76,3 @@
 }
 @media (max-width: 900px) { :root { --page-gutter: 24px; } }
 @media (max-width: 480px) { :root { --page-gutter: 20px; } }
-
-
-:root {
-  --asset-register-category: url("../icons/register-category.svg");
-  --asset-search-clear: url("../icons/search-clear.svg");
-}
-:root[data-theme="dark"] {
-  --asset-register-category: url("../icons/register-category-dark.svg");
-  --asset-search-clear: url("../icons/search-clear-dark.svg");
-}
-
-:root {
-  --asset-list-date-calendar: url("../icons/list-date-calendar.svg");
-  --asset-list-filter-chevron: url("../icons/list-filter-chevron.svg");
-  --asset-list-select-chevron: url("../icons/list-select-chevron.svg");
-  --asset-register-calendar: url("../icons/register-calendar.svg");
-  --asset-register-clock: url("../icons/register-clock.svg");
-  --asset-register-region: url("../icons/register-region.svg");
-}
-:root[data-theme="dark"] {
-  --asset-list-date-calendar: url("../icons/list-date-calendar-dark.svg");
-  --asset-list-filter-chevron: url("../icons/list-filter-chevron-dark.svg");
-  --asset-list-select-chevron: url("../icons/list-select-chevron-dark.svg");
-  --asset-register-calendar: url("../icons/register-calendar-dark.svg");
-  --asset-register-clock: url("../icons/register-clock-dark.svg");
-  --asset-register-region: url("../icons/register-region-dark.svg");
-}

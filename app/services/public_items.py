@@ -7,7 +7,7 @@ from time import monotonic
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from .public_locations import public_position, public_search_url
+from .public_locations import public_location_query, public_position
 
 
 SEOUL_SOURCE = "seoul"
@@ -93,6 +93,19 @@ def _inside(point, bounds):
     return south <= lat <= north and (west <= lng <= east if west <= east else lng >= west or lng <= east)
 
 
+def _public_item(row):
+    item = {**row, "id": f'{SEOUL_SOURCE}:{row["id"]}', "source": SEOUL_SOURCE,
+            "sourceName": SEOUL_NAME, "sourceUrl": SEOUL_SOURCE_URL}
+    position = public_position(row)
+    if position:
+        (item["lat"], item["lng"]), item["locationLabel"] = position
+    else:
+        item["locationQuery"] = public_location_query(row)
+        if item["locationQuery"]:
+            item["locationLabel"] = "보관 장소명 기준" if item["locationQuery"] == row["placeName"] else "수령 업체명 기준"
+    return item
+
+
 class PublicItemService:
     def __init__(self, seoul_key):
         self.seoul_key = seoul_key.strip()
@@ -117,28 +130,26 @@ class PublicItemService:
         if code != "INFO-000" or not isinstance(rows, list):
             raise PublicDataError()
         items = [_seoul_item(row) for row in rows if isinstance(row, dict)]
-        return sorted(items, key=lambda item: (item["date"], _count(item["id"])), reverse=True)
+        return [item for item in items if item["id"] and item["title"]]
 
-    def list(self, page, keyword, start, end):
+    def get(self, public_id):
+        rows = self._seoul(int(monotonic() // 180))
+        return next((_public_item(row) for row in rows if f'{SEOUL_SOURCE}:{row["id"]}' == public_id), None)
+
+    def list(self, page, keyword, start, end, sort="latest"):
         rows = self._seoul(int(monotonic() // 180))
         terms = keyword.split()
-        filtered = [row for row in rows if row["id"] and row["title"] and _matches(row, terms, start, end)]
+        filtered = [row for row in rows if _matches(row, terms, start, end)]
+        if sort == "name":
+            filtered.sort(key=lambda item: (item["title"].casefold(), item["id"]))
+        else:
+            filtered.sort(key=lambda item: (item["date"], _count(item["id"]), item["id"]), reverse=sort == "latest")
         items = filtered[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]
-        public = [
-            {**item, "id": f'{SEOUL_SOURCE}:{item["id"]}', "source": SEOUL_SOURCE,
-             "sourceName": SEOUL_NAME, "sourceUrl": SEOUL_SOURCE_URL,
-             "locationSearchUrl": public_search_url(item)}
-            for item in items
-        ]
-        return {"items": public, "page": page, "hasMore": page * PAGE_SIZE < len(filtered)}
+        return {"items": [_public_item(item) for item in items], "page": page, "hasMore": page * PAGE_SIZE < len(filtered)}
 
     def map_list(self, start, end, bounds):
         positioned = []
         for item in self.list(1, "", start, end)["items"]:
-            value = public_position(item)
-            if value is None:
+            if "lat" not in item or _inside((item["lat"], item["lng"]), bounds):
                 positioned.append(item)
-            elif _inside(value[0], bounds):
-                (lat, lng), label = value
-                positioned.append({**item, "lat": lat, "lng": lng, "locationLabel": label})
         return {"items": positioned}

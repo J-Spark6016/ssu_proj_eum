@@ -82,7 +82,7 @@
       </div>
       <div class="register-field">
         <label for="item-name">물품명 <span class="register-required">*</span></label>
-        <input maxlength="100" id="item-name" name="item-name" maxlength="100" aria-describedby="item-name-error" type="text" placeholder="예: 검정색 가죽 지갑" required>
+        <input id="item-name" name="item-name" maxlength="100" aria-describedby="item-name-error" type="text" placeholder="예: 검정색 가죽 지갑" required>
 
         <p class="register-error" id="item-name-error" role="alert" hidden>물품명 항목을 확인해 주세요.</p>
       </div>
@@ -120,13 +120,19 @@
       <div class="register-grid">
       <div class="register-field">
         <label for="found-date">발견 일자 <span class="register-required">*</span></label>
-        <input id="found-date" name="found-date" aria-describedby="found-date-error" type="date" required>
+        <div class="register-date-input">
+          <input id="found-date" name="found-date" aria-describedby="found-date-error" type="date" required>
+          <span aria-hidden="true">선택해주세요</span>
+        </div>
 
         <p class="register-error" id="found-date-error" role="alert" hidden>발견 일자 항목을 확인해 주세요.</p>
       </div>
       <div class="register-field">
         <label for="found-time">발견 시간</label>
-        <input id="found-time" name="found-time" aria-describedby="found-time-error" type="time">
+        <div class="register-date-input">
+          <input id="found-time" name="found-time" aria-describedby="found-time-error" type="time">
+          <span aria-hidden="true">선택해주세요</span>
+        </div>
 
         <p class="register-error" id="found-time-error" role="alert" hidden>발견 시간 항목을 확인해 주세요.</p>
       </div>
@@ -157,17 +163,18 @@
       </div>
       <div class="register-field">
         <label for="district">시·군·구 <span class="register-required">*</span></label>
-        <input id="district" name="district" maxlength="50" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
+        <input id="district" name="district" list="district-options" maxlength="50" aria-describedby="district-error" type="text" placeholder="선택 또는 입력해주세요" required>
+        <datalist id="district-options"></datalist>
 
         <p class="register-error" id="district-error" role="alert" hidden>시·군·구 항목을 확인해 주세요.</p>
       </div>
       <div class="register-wide">
         <div class="register-field">
-        <label for="found-place">상세 장소</label>
-        <div class="lost-register-place">
-          <input maxlength="255" id="found-place" name="found-place" data-item-place aria-describedby="found-place-error" type="text" placeholder="예: 숭실대입구역 3번 출구 앞 벤치">
-          <button class="button register-secondary" type="button" data-location-open>지도에서 선택</button>
+        <div class="register-place-label">
+          <label for="found-place">상세 장소</label>
+          <button class="register-map-link" type="button" data-location-open><img data-theme-light="../../static/icons/lost-register-map.svg" data-theme-dark="../../static/icons/lost-register-map-dark.svg" src="../../static/icons/lost-register-map.svg" width="16" height="16" alt=""> 지도에서 선택</button>
         </div>
+        <input maxlength="255" id="found-place" name="found-place" data-item-place aria-describedby="found-place-error" type="text" placeholder="예: 숭실대입구역 3번 출구 앞 벤치">
         <p class="register-error" id="found-place-error" role="alert" hidden>상세 장소 항목을 확인해 주세요.</p>
       </div>
       </div>
@@ -222,7 +229,7 @@
       </fieldset>
       <div class="register-consent register-wide">
         <label for="consent"><input id="consent" name="consent" type="checkbox" aria-describedby="consent-details consent-error" required> 개인정보 수집 및 이용에 동의합니다. <span>(필수)</span></label>
-        <p class="register-help" id="consent-details">수집 항목은 이름, 휴대전화 번호와 선택 입력한 이메일입니다. 분실물 확인과 연락 안내에 사용하며 게시글을 삭제할 때까지 보관합니다.</p>
+        <p class="register-help" id="consent-details">수집 항목: 이름, 휴대전화 번호, 이메일(선택) · 이용 목적: 분실물 확인 및 연락 안내<br>보유 기간: 게시글 삭제 시까지</p>
         <p class="register-error" id="consent-error" role="alert" hidden>개인정보 수집 및 이용에 동의해 주세요.</p>
       </div>
       </div>

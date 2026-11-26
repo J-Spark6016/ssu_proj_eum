@@ -12,6 +12,7 @@ function appendLostItem(item) {
   // type: lost/분실물 또는 found/습득물. 기존 데이터처럼 생략하면 습득물로 표시합니다.
   // 분실물은 lostDate/ lostPlace를 사용하며 기존 foundDate/ storagePlace도 받습니다.
   const lost = item.type === 'lost' || item.type === '분실물';
+  card.querySelector('[data-field="status"]').hidden = !item.status || ['보관중', '분실신고'].includes(item.status);
   card.firstElementChild.dataset.itemType = lost ? 'lost' : 'found';
   card.querySelector('[data-field="type"]').textContent = lost ? '분실물' : '습득물';
   card.querySelector('[data-date-label]').textContent = lost ? '분실일' : '습득일';
@@ -23,6 +24,11 @@ function appendLostItem(item) {
     if (foundPlace) foundPlace.hidden = true;
   }
   card.querySelector('[data-item-detail]').href = EumItems.detailUrl(item.id);
+  if (Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+    const link = card.querySelector('[data-map-link]');
+    link.href = EumItems.mapUrl(item.id);
+    link.hidden = false;
+  }
   const photo = card.querySelector('[data-field="photo"]');
   if (item.photo) {
     photo.addEventListener('error', () => { photo.hidden = true; }, { once: true });
@@ -68,6 +74,7 @@ function updateItemApplyButton() {
 // ── 서버 연결 ───────────────────────────────────────────────
 const itemForm = document.querySelector('#item-filters');
 const keywordForm = document.querySelector('[data-keyword-form]');
+const sortSelect = document.querySelector('[data-community-items] [data-item-sort]');
 const provinceSelect = itemForm.elements.province;
 const districtSelect = itemForm.elements.district;
 const categorySelect = itemForm.elements.category;
@@ -130,7 +137,8 @@ async function loadItems() {
   document.querySelector('[data-item-list]').replaceChildren();
   setItemResultsState('loading');
   if (loginLink) loginLink.hidden = true;
-  const res = await EumItems.list(currentItemFilters());
+  document.querySelector('[data-public-lookup]').href = EumItems.publicListUrl(keyword);
+  const res = await EumItems.list({ ...currentItemFilters(), sort: sortSelect.value });
   if (seq !== itemRequestSeq) return; // 그사이 새 검색을 시작했으면 이전 응답은 버립니다.
   if (!res.ok) {
     document.querySelector('[data-item-error] p').textContent = res.message;
@@ -156,6 +164,7 @@ function checkItemDates() {
 }
 
 provinceSelect.addEventListener('change', updateDistrictOptions);
+sortSelect.addEventListener('change', loadItems);
 for (const input of itemForm.querySelectorAll('input[type="date"]')) {
   input.addEventListener('change', checkItemDates);
 }

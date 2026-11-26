@@ -52,13 +52,9 @@
   </div>
 </header>
   <main id="main-content" class="items-page" tabindex="-1">
-    <nav class="item-source-nav" aria-label="분실·습득물 출처">
-      <a href="list.html" aria-current="page" data-community-tab>E:UM 등록 물품</a>
-      <a href="list.html?view=public" data-public-tab>공공데이터</a>
-    </nav>
     <div data-community-items>
     <section class="filters" aria-label="상세 필터">
-      <details open>
+      <details>
         <summary><strong>상세 필터 <img data-theme-light="../../static/icons/list-filter-chevron.svg" data-theme-dark="../../static/icons/list-filter-chevron-dark.svg" src="../../static/icons/list-filter-chevron.svg" alt=""></strong>
           <small>물품 유형, 물품 분류, 지역과 날짜로 검색 범위를 좁혀 보세요.</small>
         </summary>
@@ -97,9 +93,22 @@
       </details>
       <button class="filter-reset" type="reset" form="item-filters"><img data-theme-light="../../static/icons/list-reset.svg" data-theme-dark="../../static/icons/list-reset-dark.svg" src="../../static/icons/list-reset.svg" alt=""> 초기화</button>
     </section>
-    <a href="list.html?mine=1" data-mine-link hidden>내 등록 목록 보기</a>
     <section data-item-results data-state="empty" aria-label="분실·습득 검색 결과">
-      <div class="list-heading"><h1><span data-list-title>분실·습득 목록</span><span data-result-count> · <span data-item-count>0</span>건</span></h1><span data-result-sort>날짜 최신순</span><span data-loading-message role="status">물건을 찾고 있어요. 잠시만 기다려 주세요.</span></div>
+      <div class="list-heading">
+        <h1><span data-list-title>분실·습득 목록</span><span data-result-count> · <span data-item-count>0</span>건</span></h1>
+        <nav class="item-source-nav" aria-label="다른 목록">
+          <a href="list.html?mine=1" data-mine-link hidden>내 등록 목록 보기</a>
+        </nav>
+        <form class="item-keyword" data-keyword-form role="search">
+          <input type="search" name="keyword" maxlength="100" aria-label="분실·습득물 검색어" placeholder="물품명, 특징, 장소 검색">
+          <button type="submit" class="button">검색</button>
+        </form>
+        <select class="item-sort" data-item-sort aria-label="분실·습득 목록 정렬">
+          <option value="latest">날짜 최신순</option><option value="oldest">날짜 오래된순</option><option value="name">물품명 가나다순</option>
+        </select>
+        <span data-loading-message role="status">물건을 찾고 있어요. 잠시만 기다려 주세요.</span>
+      </div>
+      <aside class="public-lookup"><p>찾던 물건이 보이지 않나요?</p><a class="button" data-public-lookup href="list.html?view=public">서울시 공공데이터 조회 <span aria-hidden="true">→</span></a></aside>
       <ul class="items-list" data-item-list aria-label="분실·습득 목록"></ul>
       <section class="items-empty" data-item-empty>
         <div class="empty-icon"><img data-theme-light="../../static/icons/list-empty.svg" data-theme-dark="../../static/icons/list-empty-dark.svg" src="../../static/icons/list-empty.svg" alt=""></div>
@@ -128,30 +137,35 @@
           <span class="photo-fallback"><img data-theme-light="../../static/icons/list-no-photo.svg" data-theme-dark="../../static/icons/list-no-photo-dark.svg" src="../../static/icons/list-no-photo.svg" alt="">사진 미등록</span>
         </div>
         <div class="item-content">
-          <h2 data-field="name"></h2>
+          <h2><span data-field="name"></span> <small data-field="status" hidden></small></h2>
           <dl>
             <div class="item-category"><dt>분류</dt><dd data-field="category"></dd></div>
             <div class="item-type"><dt>물품 유형</dt><dd data-field="type"></dd></div>
-            <div><dt>상태</dt><dd data-field="status"></dd></div>
             <div class="item-date"><dt data-date-label>습득일</dt><dd data-field="foundDate"></dd></div>
             <div class="item-place"><dt data-place-label>보관 장소</dt><dd data-field="storagePlace"></dd></div>
             <div class="item-found-place"><dt>발견 장소</dt><dd data-field="foundPlace"></dd></div>
-            <div hidden><dt>분실자명</dt><dd data-field="owner"></dd></div>
           </dl>
         </div>
-        <a class="item-detail" data-item-detail>자세히 보기<img data-theme-light="../../static/icons/list-detail-chevron.svg" data-theme-dark="../../static/icons/list-detail-chevron-dark.svg" src="../../static/icons/list-detail-chevron.svg" alt=""></a>
+        <div class="item-links"><a class="item-map-link" data-map-link hidden>지도에서 보기</a>
+          <a class="item-detail" data-item-detail>자세히 보기<img data-theme-light="../../static/icons/list-detail-chevron.svg" data-theme-dark="../../static/icons/list-detail-chevron-dark.svg" src="../../static/icons/list-detail-chevron.svg" alt=""></a></div>
       </li>
     </template>
     </div>
     <section class="public-item-search" data-public-items hidden aria-labelledby="public-items-title">
-      <h1 id="public-items-title">서울시 대중교통 습득물</h1>
+      <div class="list-heading">
+        <h1 id="public-items-title">서울시 대중교통 습득물</h1>
+        <nav class="item-source-nav" aria-label="다른 목록"><a data-community-link href="list.html">E:UM 등록 물품</a></nav>
+        <select class="item-sort" data-item-sort aria-label="공공데이터 정렬">
+          <option value="latest">날짜 최신순</option><option value="oldest">날짜 오래된순</option><option value="name">물품명 가나다순</option>
+        </select>
+      </div>
       <form class="public-item-filters" role="search" aria-label="서울시 대중교통 습득물 검색">
         <label>물품명 검색<input type="search" name="keyword" maxlength="100" placeholder="예: 검정 지갑"></label>
         <button class="button" type="submit">검색</button>
       </form>
       <p class="muted">서울시 자료에서 최대 300건을 불러와 검색합니다.</p>
       <p data-public-status role="status"></p>
-      <ul class="public-item-list" data-public-list aria-label="공공데이터 검색 결과"></ul>
+      <ul class="items-list public-item-list" data-public-list aria-label="공공데이터 검색 결과"></ul>
       <div class="public-item-pages" data-public-pages hidden>
         <button class="button" type="button" data-public-previous>이전</button>
         <span data-public-page></span>
@@ -159,15 +173,20 @@
       </div>
       <a data-public-source href="https://data.seoul.go.kr/dataList/OA-15490/A/1/datasetView.do" target="_blank" rel="noopener noreferrer">공식 데이터 출처</a>
       <template id="public-item-template">
-        <li>
-          <small data-source-name></small><h2 data-title></h2>
-          <dl>
-            <div><dt data-date-label></dt><dd data-date></dd></div>
-            <div><dt data-place-label></dt><dd data-place></dd></div>
-            <div data-organization-row hidden><dt>수령 업체</dt><dd data-organization></dd></div>
-            <div><dt>상태</dt><dd data-status></dd></div>
-          </dl>
-          <a data-location-search target="_blank" rel="noopener noreferrer" hidden>Google 지도에서 검색 ↗</a>
+        <li class="item-card">
+          <div class="item-picture"><span class="photo-fallback"><img data-theme-light="../../static/icons/list-no-photo.svg" data-theme-dark="../../static/icons/list-no-photo-dark.svg" src="../../static/icons/list-no-photo.svg" alt="">사진 미제공</span></div>
+          <div class="item-content">
+            <h2 data-title></h2>
+            <dl>
+              <div><dt>분류</dt><dd data-category></dd></div>
+              <div><dt data-place-label></dt><dd data-place></dd></div>
+              <div><dt data-date-label></dt><dd data-date></dd></div>
+              <div><dt>상태</dt><dd data-status></dd></div>
+              <div data-organization-row hidden><dt>수령 업체</dt><dd data-organization></dd></div>
+            </dl>
+          </div>
+          <a class="item-map-link" data-map-link hidden>지도에서 보기</a>
+          <small class="muted" data-no-location hidden>위치 정보 없음</small>
         </li>
       </template>
     </section>

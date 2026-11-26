@@ -142,8 +142,8 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 | `SEOUL_OPEN_DATA_KEY` | [서울 열린데이터광장](https://data.seoul.go.kr/dataList/OA-15490/A/1/datasetView.do)의 `lostArticleInfo` 인증키 |
 
 최대 300건 범위에서 물품명·장소·수령 업체를 검색합니다.
-지도 핀은 보관 장소나 수령 업체 이름이 교통시설 좌표 파일에서 한 곳과 일치할 때 표시합니다.
-좌표가 없는 항목도 목록에서 장소를 확인하고 검색 가능한 장소명은 Google 지도에서 열 수 있습니다.
+**지도에서 보기**를 누르면 E:UM 지도에서 선택한 물품을 엽니다. 보관 장소나 수령 업체가 교통시설 좌표 파일과 일치하면 해당 위치에 핀을 표시합니다.
+좌표가 없으면 지도에서 등록된 장소명을 조회합니다. 한 곳으로 확인할 수 없으면 장소 문구만 표시합니다.
 
 좌표 파일은 [서울시 지하철역](https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=36),
 [국토교통부 버스정류장](https://www.data.go.kr/data/15067528/fileData.do) 중 수도권 정류장,

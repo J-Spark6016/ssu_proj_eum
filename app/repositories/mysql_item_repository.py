@@ -42,6 +42,7 @@ def _to_item(row: dict) -> FoundItem:
         found_at=row["found_at"].replace(tzinfo=KST),
         province=row["province"], district=row["district"], report_type=row["report_type"],
         photo_url=row.get("photo_url"),
+        location_detail=row.get("location_detail"),
     )
 
 
@@ -186,18 +187,20 @@ class MySQLItemRepository(FoundItemRepository):
             where.append("found_at <= %s")
             params.append(datetime.combine(filters.end, time.max))
         for term in filters.terms:
-            where.append("LOCATE(LOWER(%s), LOWER(CONCAT_WS(' ', title, category, place_name))) > 0")
+            where.append("LOCATE(LOWER(%s), LOWER(CONCAT_WS(' ', title, category, place_name, "
+                         "location_detail, province, district, description))) > 0")
             params.append(term)
         if filters.bounds is not None:
             south, north, west, east = filters.bounds
             where.append("lat BETWEEN %s AND %s")
             where.append("lng BETWEEN %s AND %s" if west <= east else "(lng >= %s OR lng <= %s)")
             params.extend((south, north, west, east))
-        sql = (f"SELECT {_PUBLIC_FIELDS}, (SELECT image_url FROM item_photos WHERE item_id = found_items.id "
+        sql = (f"SELECT {_PUBLIC_FIELDS}, location_detail, (SELECT image_url FROM item_photos WHERE item_id = found_items.id "
                "ORDER BY sort_order LIMIT 1) AS photo_url FROM found_items")
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY found_at DESC, id DESC LIMIT %s"
+        order = {"latest": "found_at DESC, id DESC", "oldest": "found_at ASC, id ASC", "name": "title ASC, id ASC"}
+        sql += f" ORDER BY {order[filters.sort]} LIMIT %s"
         params.append(filters.limit)
         return [_to_item(row) for row in self._query(sql, tuple(params))]
 

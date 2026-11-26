@@ -22,6 +22,8 @@ class FoundItem:
     district: str = ""  # 시·군·구 (예: 동작구)
     report_type: str = "found"
     photo_url: str | None = None
+    location_detail: str | None = None
+    description: str = ""
 
     @property
     def found_at_ms(self) -> int:
@@ -75,9 +77,12 @@ class ItemFilters:
     terms: tuple[str, ...] = ()
     bounds: tuple[float, float, float, float] | None = None
     active_only: bool = False
+    sort: str = "latest"
 
     def matches(self, item: FoundItem) -> bool:
         day = item.found_at.astimezone(KST).date()
+        searchable = " ".join(filter(None, (item.title, item.category, item.place_name, item.location_detail,
+                                             item.province, item.district, item.description))).casefold()
         return (
             (not self.province or item.province == self.province)
             and (not self.district or item.district == self.district)
@@ -85,8 +90,7 @@ class ItemFilters:
             and (not self.report_type or item.report_type == self.report_type)
             and (self.start is None or day >= self.start)
             and (self.end is None or day <= self.end)
-            and all(term.casefold() in f"{item.title} {item.category} {item.place_name}".casefold()
-                    for term in self.terms)
+            and all(term.casefold() in searchable for term in self.terms)
             and (self.bounds is None or self._in_bounds(item))
             and (not self.active_only or item.status not in {"resolved", "반환완료", "찾기완료"})
         )
@@ -137,7 +141,10 @@ class MemoryFoundItemRepository(FoundItemRepository):
 
     def search(self, filters: ItemFilters) -> list[FoundItem]:
         found = [i for i in self._items if filters.matches(i)]
-        found.sort(key=lambda i: (i.found_at, i.id), reverse=True)
+        if filters.sort == "name":
+            found.sort(key=lambda item: (item.title.casefold(), item.id))
+        else:
+            found.sort(key=lambda item: (item.found_at, item.id), reverse=filters.sort == "latest")
         return found[: filters.limit]
 
     def regions(self) -> list[tuple[str, str]]:
