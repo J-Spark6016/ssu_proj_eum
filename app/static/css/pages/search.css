@@ -1,3 +1,10 @@
+:root {
+  --asset-search-clear: url("../../icons/search-clear.svg");
+}
+:root[data-theme="dark"] {
+  --asset-search-clear: url("../../icons/search-clear-dark.svg");
+}
+
 .search-intro { background: var(--color-soft); }
 .search-intro-inner { display: grid; gap: 20px; padding-block: 28px 40px; }
 .search-intro h1 { font-size: clamp(28px, 4vw, 36px); overflow-wrap: anywhere; }
@@ -5,14 +12,14 @@
 .search-box { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 18px; background: var(--color-surface); }
 .search-field { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding-inline: 12px; border: 1px solid transparent; border-radius: 12px; }
 .search-field:focus-within { border-color: var(--color-primary); outline: 1px solid var(--color-primary); }
-.search-field input { flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; color: #000; font-size: 18px; }
+.search-field input { flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; color: var(--color-ink); font-size: 18px; }
 .search-field input::placeholder { color: var(--color-muted); opacity: 1; }
 .search-field input::-webkit-search-cancel-button {
   appearance: none;
   width: 19px;
   height: 19px;
   margin-left: 8px;
-  background: url('../../icons/search-clear.svg') center no-repeat;
+  background: var(--asset-search-clear) center no-repeat;
   cursor: pointer;
 }
 .search-action { gap: 8px; white-space: nowrap; }
@@ -92,3 +99,7 @@
   .search-register { flex-wrap: wrap; gap: 16px; padding: 20px; }
   .search-register-copy { flex-basis: calc(100% - 68px); }
 }
+
+/* 사진이 없는 검색 결과 카드 (search.js) */
+.search-photo-fallback { display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--color-soft); color: var(--color-muted); font-size: 14px; }
+[data-search-list]:empty { display: none; }

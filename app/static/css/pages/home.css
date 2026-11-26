@@ -1,8 +1,8 @@
-.home-intro { padding-block: 64px; background: var(--color-soft); }
+.home-intro { padding-block: 64px; background: var(--color-intro); }
 .home-intro-inner { display: flex; flex-direction: column; gap: 22px; }
 .home-intro h1 { font-size: clamp(32px, 3.44vw, 52px); font-weight: 700; line-height: 1.45; word-break: keep-all; }
 .home-description { color: var(--color-muted); font-size: 19px; word-break: keep-all; }
-.home-search { display: flex; align-items: center; gap: 24px; padding: 12px; border-radius: 18px; background: var(--color-surface); }
+.home-search { display: flex; align-items: center; gap: 24px; padding: 12px; border-radius: 18px; background: var(--color-search); }
 .home-search input { flex: 1; min-width: 0; padding: 12px; border: 0; background: transparent; color: var(--color-ink); font-size: 18px; line-height: 1.45; }
 .home-search input:focus { outline: none; border: 0; box-shadow: none; }
 .home-search input::placeholder { color: var(--color-muted); opacity: 1; }
@@ -27,7 +27,7 @@
 .nearby-empty { display: none; padding-block: 24px; text-align: center; color: var(--color-muted); font-size: 14px; }
 .nearby-item-list:empty + .nearby-empty { display: block; }
 /* 초기 상태에는 카드가 없다. 추후 목록에 추가할 카드의 공통 스타일. */
-.found-item-card { display: flex; flex-direction: column; gap: 9px; padding: 18px 20px; border-radius: 16px; background: var(--color-bg); overflow-wrap: anywhere; }
+.found-item-card { display: flex; flex-direction: column; gap: 9px; padding: 18px 20px; border-radius: 16px; background: var(--color-card-inset); overflow-wrap: anywhere; }
 .found-item-category { color: var(--color-primary); font-size: 12px; font-weight: 600; }
 .found-item-title { margin: 0; color: var(--color-ink); font-size: 21px; font-weight: 700; }
 .found-item-location { color: var(--color-muted); font-size: 14px; font-weight: 500; }
@@ -35,7 +35,7 @@
 .home-map { position: relative; height: 640px; overflow: hidden; }
 .home-map-canvas, .home-map-canvas iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .home-map-caption { position: absolute; top: 24px; left: 24px; padding: 16px; border-radius: 12px; background: var(--color-surface); font-size: 14px; font-weight: 600; }
-.home-journey { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 36px; border-radius: var(--radius-card); background: var(--color-ink); color: var(--color-surface); }
+.home-journey { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 36px; border-radius: var(--radius-card); background: var(--color-banner); color: var(--color-on-banner); }
 .home-journey > div { display: flex; flex-direction: column; gap: 10px; }
 .home-journey h2 { font-size: 28px; font-weight: 700; word-break: keep-all; }
 .home-journey p { font-size: 16px; word-break: keep-all; }
@@ -44,6 +44,8 @@
 .home-register-card { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 32px; border-radius: 20px; background: var(--color-surface); }
 .home-register-card h2 { font-size: 24px; font-weight: 700; word-break: keep-all; }
 .home-register-card p { color: var(--color-muted); font-size: 16px; word-break: keep-all; }
+.home-explore .home-register-card .button { gap: 8px; cursor: pointer; }
+.home-explore .home-register-card .button:hover { background: var(--color-button-hover); }
 @media (max-width: 1100px) {
   .home-map-panel { grid-template-columns: 320px minmax(0, 1fr); }
   .home-journey h2 { font-size: 24px; }
@@ -72,7 +74,7 @@
 .journey-caption:not([hidden]) { display: flex !important; align-items: center; gap: 12px; z-index: 1; max-width: calc(100% - 48px); }
 .journey-caption button { flex: none; padding: 0; border: 0; background: none; color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
 .journey-dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 20px; background: var(--color-surface); color: var(--color-ink); }
-.journey-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.journey-dialog::backdrop { background: var(--color-overlay); }
 .journey-dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 28px 0; }
 .journey-dialog-head h2 { font-size: 22px; font-weight: 700; }
 .journey-close { border: 0; background: none; color: var(--color-muted); font-size: 28px; line-height: 1; cursor: pointer; }
@@ -81,7 +83,7 @@
 .journey-privacy { padding: 12px 14px; border-radius: 12px; background: var(--color-soft); color: var(--color-muted); font-size: 14px; }
 .journey-file { font-size: 15px; }
 .journey-status { min-height: 1.4em; color: var(--color-muted); font-size: 14px; }
-.journey-status.is-error { color: #d93025; }
+.journey-status.is-error { color: var(--color-error); }
 .journey-range { display: flex !important; gap: 16px; flex-wrap: wrap; }
 .journey-range[hidden] { display: none !important; }
 .journey-range label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
@@ -110,6 +112,6 @@
 .journey-saved-info { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; font-weight: 600; }
 .journey-saved-info small { color: var(--color-muted); font-size: 12px; font-weight: 500; }
 .journey-saved li button { flex: none; padding: 4px 8px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--color-primary); cursor: pointer; }
-.journey-saved li button.is-danger { color: #d93025; }
+.journey-saved li button.is-danger { color: var(--color-error); }
 .journey-saved-note { color: var(--color-muted); font-size: 14px; }
 .journey-saved-note a { color: var(--color-primary); }

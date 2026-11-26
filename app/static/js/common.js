@@ -2,6 +2,17 @@ const toggle = document.querySelector(".menu-toggle");
 const menu = document.querySelector("#header-menu");
 const registerNav = document.querySelector(".register-nav");
 
+for (const select of document.querySelectorAll('[data-item-sort]')) {
+  const initial = new URLSearchParams(location.search).get('sort');
+  if ([...select.options].some(option => option.value === initial)) select.value = initial;
+  select.addEventListener('change', () => {
+    const url = new URL(location.href);
+    if (select.value === 'latest') url.searchParams.delete('sort');
+    else url.searchParams.set('sort', select.value);
+    history.replaceState(null, '', url);
+  });
+}
+
 if (registerNav) {
   document.addEventListener("click", (event) => {
     if (!registerNav.contains(event.target)) {

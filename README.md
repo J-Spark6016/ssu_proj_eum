@@ -54,15 +54,28 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 | 분실물 등록 | [등록](http://127.0.0.1:5001/app/templates/items/register-lost.html) | [등록](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost.html) |
 | 분실물 등록 완료 | [완료](http://127.0.0.1:5001/app/templates/items/register-lost-complete.html) | [완료](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost-complete.html) |
 
-로그인 후 등록하면 `POST /api/items`가 `found_items`와 `item_photos`에 함께 저장합니다.
+로그인 후 등록하면 `POST /api/items`가 `found_items`, `item_photos`, `item_photo_assets`에 함께 저장합니다.
 기존 습득물과 분실·습득 신고를 같은 테이블에 저장하고 `report_type`으로 구분합니다.
 기존 습득물의 번호·좌표·보관 장소·습득 일시는 유지하며, 기존 행의 `user_id`는 NULL입니다.
 새 신고는 로그인한 회원의 `user_id`를 저장합니다. 목록에서는 분실·습득 신고를 모두 검색할 수 있습니다.
 내 주변 검색과 이동 경로 매칭은 같은 DB에서 좌표가 있는 습득물을 조회합니다.
+
+- **좌표**: 등록 화면에서 상세 장소를 입력하면 브라우저가 Google 지도(Geocoding)로 좌표를 구해 `lat`/`lng`로 함께 보냅니다.
+  상세 장소가 비었거나 변환에 실패하면(지도 키에 Geocoding API가 꺼져 있는 경우 등) 좌표 없이 저장되어, 목록·검색에는 나오지만 지도·경로 매칭에서는 빠집니다.
+- **검색어**: `GET /api/items?keyword=검정 지갑`처럼 보내면 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소에 들어 있는 물건만 돌려줍니다.
+  검색 화면(`items/search.html`, `static/js/pages/search.js`)과 홈의 검색창·자주 찾는 물건이 이 API를 씁니다.
 완료 화면의 `?id=`로 `GET /api/items/<id>`를 호출해 작성자의 등록 번호·물품명·사진을 확인합니다.
-사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 파일은 로컬 `instance/item-photos/`에,
-DB에는 `/api/items/photos/...` 경로를 저장합니다. 다른 서버에서는 해당 파일 저장소도 공유해야 합니다.
+사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 사진은 긴 변 2048px로 줄이고 메타데이터(EXIF·GPS)를 지운 뒤
+`item_photo_assets.image_data`(MEDIUMBLOB)에 신고와 같은 트랜잭션으로 저장합니다.
+물품별 사진 주소와 순서는 `item_photos`에 두며, 여러 물품이 같은 사진 주소를 쓰면 이미지 원본 한 장을 함께 조회합니다.
+기존 DB를 이 버전으로 바꿀 때는 Flask를 시작하기 전에 사진을 이관합니다.
+- 로컬 MySQL에서는 `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql`을 다시 실행하면 사진 테이블을 만들고 기존 사진을 이관합니다.
+- 기존 MySQL을 직접 연결한 경우에는 관리 계정으로 `scripts/mysql_schema.sql`을 적용한 뒤, 앱의 DB 설정으로 `python -m scripts.migrate_item_photos`를 실행합니다. 예전 파일이 다른 폴더에 있다면 `--upload-dir`에 경로를 지정합니다.
+
+이관은 예전 DB에 저장된 이미지 바이트와 파일을 읽어 새 사진 테이블에 복사합니다. 같은 주소의 사진은 한 번만 이관되며, 읽을 수 없는 사진이 있으면 파일 경로를 확인한 뒤 명령을 다시 실행할 수 있습니다.
 같은 요청을 재시도하면 중복 등록되지 않도록 `submission_key`를 사용합니다.
+공개 상세 화면에서 사진과 물품 정보를 볼 수 있습니다. 작성자는 **내 등록 목록**에서 게시글을 열어 수정하거나
+반환·찾기 완료로 바꾸고 삭제할 수 있습니다. 물품 문의와 답변은 작성자와 해당 문의를 보낸 계정으로 조회합니다.
 
 이전 `items` 구조의 DB를 이관할 때만 `.venv\Scripts\python.exe -m scripts.init_items_db --drop-empty-items`로
 `found_items`에 등록용 필드를 추가하고 사진의 외래 키를 연결합니다.
@@ -90,6 +103,7 @@ login.js (화면) → static/js/api/auth.js (API 호출) → routes/auth.py (/ap
 
 `user` 형식: `{ "id": 1, "loginId": "test1234", "nickname": "테스트" }`
 
+
 ## 이동 경로 (구글 타임라인)
 
 홈 화면의 **내 이동 경로 불러오기**로 구글 지도 앱에서 내보낸 타임라인 JSON을 올리면, 선택한 기간의 경로를 지도에 그리고 경로 주변 습득물을 보여 줍니다.
@@ -113,18 +127,40 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 
 - 주변 습득물 조건: 경로(선·방문 지점)에서 반경 이내이고, **사용자가 그 근처를 지나간 뒤에 습득된** 물건.
 - MySQL 접속 설정이 있으면 `found_items`에서 `report_type='found'`인 좌표가 있는 습득물을 조회합니다.
-  MySQL을 설정하지 않은 개발 환경에서만 `SAMPLE_ITEMS`를 사용합니다(`SEED_SAMPLE_ITEMS=0`으로 끔).
+  MySQL을 설정하지 않은 상태에서는 빈 물품 목록으로 시작합니다.
 - 지도는 Google Maps JavaScript API를 씁니다. 키는 `static/js/config.js`에 설정하고, Google Cloud Console에서 HTTP 리퍼러 제한을 겁니다.
+
+## 서울시 대중교통 습득물 API
+
+**분실·습득 목록 → 공공데이터**에서 서울시 대중교통 습득물을 검색합니다.
+지도에서는 **공공데이터 함께 보기**를 켜면 현재 검색 결과에 서울시 습득물을 함께 표시합니다.
+
+로컬 `.env` 또는 배포 서비스의 환경 변수에 다음 키를 등록하고 Flask를 다시 시작합니다.
+
+| 환경 변수 | 발급처와 기능 |
+|---|---|
+| `SEOUL_OPEN_DATA_KEY` | [서울 열린데이터광장](https://data.seoul.go.kr/dataList/OA-15490/A/1/datasetView.do)의 `lostArticleInfo` 인증키 |
+
+최대 300건 범위에서 물품명·장소·수령 업체를 검색합니다.
+**지도에서 보기**를 누르면 E:UM 지도에서 선택한 물품을 엽니다. 보관 장소나 수령 업체가 교통시설 좌표 파일과 일치하면 해당 위치에 핀을 표시합니다.
+좌표가 없으면 지도에서 등록된 장소명을 조회합니다. 한 곳으로 확인할 수 없으면 장소 문구만 표시합니다.
+
+좌표 파일은 [서울시 지하철역](https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=36),
+[국토교통부 버스정류장](https://www.data.go.kr/data/15067528/fileData.do) 중 수도권 정류장,
+[전국 버스 차고지](https://www.data.go.kr/data/15155697/standard.do)의 공개 좌표를 사용합니다.
+좌표를 갱신하려면 각 사이트에서 CSV를 내려받고 `python -m scripts.build_public_locations 지하철역.csv 정류장.csv 차고지.csv`를 실행합니다.
 
 ## MySQL 연결
 
 ### Windows 프로젝트 전용 DB
 
 위의 [Windows 실행 방법](#windows에서-처음-실행하기)은 MySQL 8.4를 다운로드해 `127.0.0.1:3306`에서 실행하고, [초기 스키마](scripts/mysql_schema.sql)로
-`eum_dev`에 `users`, `found_items`, `item_photos`, `user_routes`를 만듭니다.
+`eum_dev`에 `users`, `found_items`, `item_photos`, `item_photo_assets`, `item_inquiries`, `user_routes`를 만듭니다.
 PC마다 별도의 DB 계정, 인증서, 데이터가 `instance/mysql-local/`에 저장됩니다.
 기존 `.env`의 첫 설정은 `instance/mysql-local/previous.env`에 보관하며, 현재 `.env`는 로컬 DB 연결로 설정합니다.
 `--start`는 현재 `.env`에 선택한 연결을 유지합니다.
+이전 버전의 로컬 DB에 문의 테이블을 추가하려면 처음 설정 명령을 한 번 다시 실행합니다. 기존 MySQL 서버에서는
+관리 계정으로 앱 DB를 선택한 뒤 `scripts/mysql_schema.sql`을 다시 적용합니다. 이미 존재하는 테이블은 유지됩니다.
 
 ### 기존 MySQL 설치를 사용하는 경우
 
@@ -185,24 +221,26 @@ ssu_proj_eum/
 │  │  │  ├─ header.html           # [메모] 이전 공통 헤더 자리
 │  │  │  └─ footer.html           # [메모] 이전 공통 푸터 자리
 │  │  ├─ home/
-│  │  │  └─ index.html            # 01 홈 화면 (본문 준비 중)
+│  │  │  └─ index.html            # 홈 검색 및 이동 경로
 │  │  ├─ auth/
 │  │  │  ├─ login.html            # 로그인 화면 (로그인 API 연동)
 │  │  │  ├─ signup.html           # 회원가입 화면 (중복 확인·가입 API 연동)
-│  │  │  ├─ find-id.html          # 아이디 찾기 준비 중 화면
-│  │  │  └─ reset-password.html   # 비밀번호 재설정 준비 중 화면
+│  │  │  ├─ find-id.html          # 아이디 찾기 준비 화면
+│  │  │  └─ reset-password.html   # 비밀번호 재설정 준비 화면
 │  │  ├─ map/
-│  │  │  └─ index.html            # 지도에서 찾기 준비 중 화면
+│  │  │  └─ index.html            # 지도에서 습득물 찾기
 │  │  ├─ items/
-│  │  │  ├─ list.html             # 분실물 목록 준비 중 화면
+│  │  │  ├─ list.html             # 전체·내 분실물 목록
+│  │  │  ├─ search.html           # 키워드 검색 결과
+│  │  │  ├─ detail.html           # 물품 상세 및 문의·등록 관리
 │  │  │  ├─ register.html         # 습득물 등록 화면
 │  │  │  └─ register-complete.html # 습득물 등록 완료 화면
 │  │  ├─ journey/
-│  │  │  └─ index.html            # 이동 동선 탐색 준비 중 화면
+│  │  │  └─ index.html            # 이동 동선 탐색 진입 화면
 │  │  └─ info/
-│  │     ├─ guide.html            # 이용 안내 준비 중 화면
-│  │     ├─ terms.html            # 이용약관 준비 중 화면
-│  │     └─ privacy.html          # 개인정보처리방침 준비 중 화면
+│  │     ├─ guide.html            # 이용 안내
+│  │     ├─ terms.html            # 이용약관
+│  │     └─ privacy.html          # 개인정보처리방침
 │  └─ static/                     # 화면에서 사용하는 정적 파일
 │     ├─ css/
 │     │  ├─ tokens.css           # 공통 색상·서체·간격 변수

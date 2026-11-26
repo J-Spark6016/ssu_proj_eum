@@ -124,3 +124,79 @@ def test_filter_options(client):
     data = client.get("/api/items/filters").get_json()
     assert data["regions"] == {"서울특별시": ["강남구", "동작구", "마포구"]}
     assert "지갑" in data["categories"]
+
+
+def test_list_applies_keyword_terms_and_map_bounds(client):
+    assert titles(search(client, keyword="지갑 검정")) == ["검정 가죽 지갑"]
+    assert titles(search(client, keyword="%")) == []
+    assert titles(search(client, south=37.512, north=37.514, west=126.9425, east=126.944)) == ["검정 가죽 지갑"]
+    for params in ({"south": 37.512}, {"south": 38, "north": 37, "west": 126, "east": 127}):
+        assert search(client, **params).get_json()["code"] == "INVALID_BOUNDS"
+
+
+def test_public_detail_has_its_own_route(client):
+    assert client.get("/api/items/1").status_code == 401
+    response = client.get("/api/items/public/1")
+    assert response.get_json()["item"]["title"] == "검정 가죽 지갑"
+    assert "contact" not in response.get_json()["item"]
+    assert client.get("/api/items/public/9999").status_code == 404
+
+
+def test_keyword_matches_every_word_in_title_category_or_place(client):
+    assert set(titles(search(client, keyword="검정 지갑"))) == {"검정 가죽 지갑"}
+    assert set(titles(search(client, keyword="지갑"))) == {"검정 가죽 지갑", "학생증이 든 카드지갑"}
+    assert "에어팟 프로 케이스" in titles(search(client, keyword="숭실대"))   # 보관 장소로 검색
+    assert set(titles(search(client, keyword="우산"))) == {"파란색 장우산"}   # 분류로 검색
+    assert titles(search(client, keyword="없는물건")) == []
+
+
+def test_keyword_combines_with_filters_and_rejects_long_input(client):
+    assert titles(search(client, keyword="지갑", startDate="2026-11-11")) == ["학생증이 든 카드지갑"]
+    assert search(client, keyword="가" * 101).status_code == 400
+
+
+def test_sorted_keyword_results(client):
+    latest = titles(search(client, keyword="동작구 지갑"))
+    assert len(latest) == 2
+    assert titles(search(client, keyword="동작구 지갑", sort="oldest")) == latest[::-1]
+    assert titles(search(client, keyword="동작구 지갑", sort="name")) == sorted(latest)
+    assert search(client, sort="other").status_code == 400
+
+
+# ── 지도에서 찾기: 지도 화면 범위(bbox) 검색 ──
+DONGJAK_BOUNDS = {"minLat": 37.49, "maxLat": 37.52, "minLng": 126.93, "maxLng": 126.97}
+
+
+def test_search_in_map_bounds_returns_only_items_inside(client):
+    res = client.get("/api/items", query_string=DONGJAK_BOUNDS)
+    assert res.status_code == 200
+    names = titles(res)
+    assert "검정 가죽 지갑" in names        # 노량진
+    assert "파란색 장우산" in names         # 흑석
+    assert "검은 뿔테 안경" not in names    # 강남 — 범위 밖
+    assert "노트북 파우치" not in names     # 홍대 — 범위 밖
+    for item in res.get_json()["items"]:
+        assert 37.49 <= item["lat"] <= 37.52 and 126.93 <= item["lng"] <= 126.97
+
+
+def test_search_in_map_bounds_combines_with_other_filters(client):
+    res = client.get("/api/items", query_string={**DONGJAK_BOUNDS, "category": "지갑"})
+    assert sorted(titles(res)) == ["검정 가죽 지갑", "학생증이 든 카드지갑"]
+
+
+@pytest.mark.parametrize("bounds", [
+    {"minLat": 37.49, "maxLat": 37.52, "minLng": 126.93},            # 하나 빠짐
+    {**DONGJAK_BOUNDS, "minLat": "abc"},
+    {**DONGJAK_BOUNDS, "minLat": 37.6},                              # min > max
+    {**DONGJAK_BOUNDS, "maxLng": 200},
+])
+def test_search_rejects_invalid_map_bounds(client, bounds):
+    res = client.get("/api/items", query_string=bounds)
+    assert res.status_code == 400
+    assert res.get_json()["code"] == "INVALID_BOUNDS"
+
+
+def test_search_results_include_photo_url_field(client):
+    items = client.get("/api/items").get_json()["items"]
+    assert items and all("photoUrl" in item for item in items)
+    assert all(item["photoUrl"] is None for item in items)  # 샘플 데이터에는 사진이 없음

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <script src="../../static/js/theme.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>다시 잇는 일상 · E:UM</title>
@@ -17,13 +18,14 @@
   <script src="../../static/js/api/items.js" defer></script>
   <script src="../../static/js/pages/home.js" defer></script>
   <script src="../../static/js/pages/home-journey.js" defer></script>
+  <link rel="stylesheet" href="../../static/css/theme.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../home/index.html" aria-current="page" aria-label="E:UM 홈">
-      <img src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
+      <img data-theme-light="../../static/icons/eum-logo.svg" data-theme-dark="../../static/icons/eum-logo-dark.svg" src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
     </a>
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="header-menu" hidden>메뉴</button>
     <div class="header-menu" id="header-menu">
@@ -39,6 +41,10 @@
         </details>
       </nav>
       <nav class="account-nav" aria-label="계정">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="다크 모드로 전환">
+        <img class="theme-moon" src="../../static/icons/theme-moon.svg" width="22" height="22" alt="">
+        <img class="theme-sun" src="../../static/icons/theme-sun.svg" width="22" height="22" alt="">
+      </button>
         <a href="../auth/signup.html">회원가입</a>
         <a class="button" href="../auth/login.html">로그인</a>
       </nav>
@@ -60,11 +66,11 @@
       <p>자주 찾는 물건</p>
       <!-- 검색 결과 화면에서 keyword 쿼리 값을 읽어 검색 조건으로 사용한다. -->
       <ul>
-        <li><a href="../items/list.html?keyword=지갑">지갑</a></li>
-        <li><a href="../items/list.html?keyword=휴대폰">휴대폰</a></li>
-        <li><a href="../items/list.html?keyword=이어폰">이어폰</a></li>
-        <li><a href="../items/list.html?keyword=가방">가방</a></li>
-        <li><a href="../items/list.html?keyword=우산">우산</a></li>
+        <li><a href="../items/search.html?keyword=지갑">지갑</a></li>
+        <li><a href="../items/search.html?keyword=휴대폰">휴대폰</a></li>
+        <li><a href="../items/search.html?keyword=이어폰">이어폰</a></li>
+        <li><a href="../items/search.html?keyword=가방">가방</a></li>
+        <li><a href="../items/search.html?keyword=우산">우산</a></li>
       </ul>
     </div>
   </div>
@@ -120,12 +126,12 @@
     <section class="home-register-card" aria-labelledby="lost-title">
       <h2 id="lost-title">물건을 잃어버렸나요?</h2>
       <p>특징을 남겨두면 다시 찾는 데 도움이 돼요.</p>
-      <button class="button" type="button">분실물 등록 <span aria-hidden="true">→</span></button>
+      <a class="button" href="../items/register-lost.html">분실물 등록 <span aria-hidden="true">→</span></a>
     </section>
     <section class="home-register-card" aria-labelledby="found-title">
       <h2 id="found-title">누군가의 물건을 발견했나요?</h2>
       <p>작은 관심으로 소중한 일상을 이어주세요.</p>
-      <button class="button" type="button">습득물 등록 <span aria-hidden="true">→</span></button>
+      <a class="button" href="../items/register.html">습득물 등록 <span aria-hidden="true">→</span></a>
     </section>
   </div>
 </section>

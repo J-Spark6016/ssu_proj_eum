@@ -16,6 +16,9 @@ from pathlib import Path
 
 import mysql.connector
 
+from scripts.migrate_item_photos import legacy_photo_directory, migrate_item_photos
+from scripts.schema_upgrades import upgrade_item_photos
+
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "instance" / "mysql-local"
 VERSION = "8.4.13"
@@ -199,17 +202,22 @@ def setup(start_only: bool) -> None:
             cursor.execute((ROOT / "scripts" / "mysql_schema.sql").read_text(encoding="utf-8"))
             for _ in cursor.fetchsets():
                 pass
+            # 기존 DB의 사진 URL 조회 인덱스를 보완합니다.
+            if upgrade_item_photos(cursor):
+                print("item_photos에 사진 URL 인덱스를 추가했습니다.")
             cursor.execute("CREATE USER IF NOT EXISTS 'eum_app'@'localhost' IDENTIFIED BY %s REQUIRE SSL", (credentials["app"],))
             cursor.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON eum_dev.* TO 'eum_app'@'localhost'")
 
-    with mysql.connector.connect(
-        user="eum_app", password=credentials["app"], database="eum_dev", **connection_options(),
-    ) as connection, connection.cursor(buffered=True) as cursor:
+    app_settings = {**connection_options(), "user": "eum_app", "password": credentials["app"], "database": "eum_dev"}
+    with mysql.connector.connect(**app_settings) as connection, connection.cursor(buffered=True) as cursor:
         cursor.execute("SHOW TABLES")
-        expected = {"users", "found_items", "item_photos", "user_routes"}
+        expected = {"users", "found_items", "item_photos", "item_photo_assets", "item_inquiries", "user_routes"}
         if not expected <= {row[0] for row in cursor.fetchall()}:
-            raise ValueError("로컬 DB에 프로젝트 테이블이 준비되지 않았습니다.")
+            raise ValueError("로컬 DB에 프로젝트 테이블이 준비되지 않았습니다. --start 없이 다시 실행해 주세요.")
     if not start_only:
+        migrated = migrate_item_photos(app_settings, legacy_photo_directory())
+        if migrated:
+            print(f"MySQL로 기존 사진을 이관했습니다. ({migrated}장)")
         configure_env(credentials)
     print(f"로컬 MySQL 연결 확인: 127.0.0.1:{PORT}/eum_dev")
 

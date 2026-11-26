@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <script src="../../static/js/theme.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>E:UM · 검색 결과 없음</title>
@@ -9,13 +10,14 @@
   <link rel="stylesheet" href="../../static/css/components.css">
   <link rel="stylesheet" href="../../static/css/components/item-filters.css">
   <link rel="stylesheet" href="../../static/css/pages/search.css">
+  <link rel="stylesheet" href="../../static/css/theme.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../home/index.html" aria-label="E:UM 홈">
-      <img src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
+      <img data-theme-light="../../static/icons/eum-logo.svg" data-theme-dark="../../static/icons/eum-logo-dark.svg" src="../../static/icons/eum-logo.svg" alt="" width="140" height="44">
     </a>
     <div class="header-menu" id="header-menu">
       <nav class="primary-nav" aria-label="주 메뉴">
@@ -30,6 +32,10 @@
         </details>
       </nav>
       <nav class="account-nav" aria-label="계정">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="다크 모드로 전환">
+        <img class="theme-moon" src="../../static/icons/theme-moon.svg" width="22" height="22" alt="">
+        <img class="theme-sun" src="../../static/icons/theme-sun.svg" width="22" height="22" alt="">
+      </button>
         <a href="../auth/signup.html">회원가입</a>
         <a class="button" href="../auth/login.html">로그인</a>
       </nav>
@@ -46,7 +52,7 @@
         <!-- 검색 연동 시 검색어를 input의 value와 결과 제목에 넣는다. -->
         <div class="search-box" role="search" aria-label="통합 분실물 검색">
           <label class="search-field">
-            <img src="../../static/icons/search-input.svg" alt="" width="22" height="22">
+            <img data-theme-light="../../static/icons/search-input.svg" data-theme-dark="../../static/icons/search-input-dark.svg" src="../../static/icons/search-input.svg" alt="" width="22" height="22">
             <input type="search" name="keyword" value="검색 내용" aria-label="찾고 있는 물건" placeholder="어떤 물건을 찾고 있나요?">
           </label>
           <button class="button search-action" type="button" disabled>다시 검색 <span aria-hidden="true">→</span></button>
@@ -54,44 +60,82 @@
       </div>
     </section>
     <div class="container search-main">
-      <section class="filters" aria-label="상세 필터">  
-        <details open>  
-          <summary><strong>상세 필터 <img src="../../static/icons/list-filter-chevron.svg" alt=""></strong>  
-            <small>물품 유형, 물품 분류, 지역과 날짜로 검색 범위를 좁혀 보세요.</small>  
-          </summary>  
-          <form id="item-filters" class="filter-fields">  
-            <div class="filter-primary">  
-              <label>물품 유형  
-                <select name="type">  
-                  <option value="" class="filter-hint">선택해주세요</option>  
-                  <option value="lost">분실물</option>  
-                  <option value="found">습득물</option>  
-                </select>  
-              </label>  
-              <label>시·도  
-                <select name="province"><option value="" class="filter-hint">선택해주세요</option></select>  
-              </label>  
-              <label>시·군·구  
-                <select name="district"><option value="" class="filter-hint">선택해주세요</option></select>  
-              </label>  
-            </div>  
-            <div class="filter-secondary">  
-              <label>물품 분류  
-                <select name="category"><option value="">전체 물품</option></select>  
-              </label>  
-              <fieldset>  
-                <legend>분실·습득 기간</legend>  
-                <div class="dates">  
-                  <label><span>시작일 선택</span><input type="date" name="startDate" aria-label="분실·습득 시작일" required></label>  
-                  <span aria-hidden="true">~</span>  
-                  <label><span>종료일 선택</span><input type="date" name="endDate" aria-label="분실·습득 종료일" required></label>  
-                </div>  
-              </fieldset>  
-              <button class="button" type="button" disabled>조건 적용</button>  
-            </div>  
-          </form>  
-        </details>  
-        <button class="filter-reset" type="reset" form="item-filters"><img src="../../static/icons/list-reset.svg" alt=""> 초기화</button>  
+      <section class="filters" aria-label="상세 필터">
+
+        <details open>
+
+          <summary><strong>상세 필터 <img data-theme-light="../../static/icons/list-filter-chevron.svg" data-theme-dark="../../static/icons/list-filter-chevron-dark.svg" src="../../static/icons/list-filter-chevron.svg" alt=""></strong>
+
+            <small>물품 유형, 물품 분류, 지역과 날짜로 검색 범위를 좁혀 보세요.</small>
+
+          </summary>
+
+          <form id="item-filters" class="filter-fields">
+
+            <div class="filter-primary">
+
+              <label>물품 유형
+
+                <select name="type">
+
+                  <option value="" class="filter-hint">선택해주세요</option>
+
+                  <option value="lost">분실물</option>
+
+                  <option value="found">습득물</option>
+
+                </select>
+
+              </label>
+
+              <label>시·도
+
+                <select name="province"><option value="" class="filter-hint">선택해주세요</option></select>
+
+              </label>
+
+              <label>시·군·구
+
+                <select name="district"><option value="" class="filter-hint">선택해주세요</option></select>
+
+              </label>
+
+            </div>
+
+            <div class="filter-secondary">
+
+              <label>물품 분류
+
+                <select name="category"><option value="">전체 물품</option></select>
+
+              </label>
+
+              <fieldset>
+
+                <legend>분실·습득 기간</legend>
+
+                <div class="dates">
+
+                  <label><span>시작일 선택</span><input type="date" name="startDate" aria-label="분실·습득 시작일" required></label>
+
+                  <span aria-hidden="true">~</span>
+
+                  <label><span>종료일 선택</span><input type="date" name="endDate" aria-label="분실·습득 종료일" required></label>
+
+                </div>
+
+              </fieldset>
+
+              <button class="button" type="button" disabled>조건 적용</button>
+
+            </div>
+
+          </form>
+
+        </details>
+
+        <button class="filter-reset" type="reset" form="item-filters"><img data-theme-light="../../static/icons/list-reset.svg" data-theme-dark="../../static/icons/list-reset-dark.svg" src="../../static/icons/list-reset.svg" alt=""> 초기화</button>
+
       </section>
       <section class="search-results search-results-empty" aria-labelledby="search-results-title">
         <div class="search-results-summary">
@@ -101,7 +145,7 @@
           <p>선택한 검색어와 조건에 맞는 습득물이 없습니다.</p>
         </div>
           <section class="search-empty-card" aria-labelledby="search-empty-title">
-            <div class="search-empty-icon"><img src="../../static/icons/search-empty.svg" alt="" width="34" height="34"></div>
+            <div class="search-empty-icon"><img data-theme-light="../../static/icons/search-empty.svg" data-theme-dark="../../static/icons/search-empty-dark.svg" src="../../static/icons/search-empty.svg" alt="" width="34" height="34"></div>
             <div class="search-empty-message">
               <h3 id="search-empty-title">검색 조건에 맞는 물건을 찾지 못했어요</h3>
               <p>아직 등록되지 않았거나, 다른 이름으로 등록되어 있을 수 있어요. 검색어와 조건을 조금 바꿔 다시 찾아보세요.</p>
@@ -114,7 +158,7 @@
           </section>
       </section>
       <section class="search-register" aria-labelledby="search-register-title">
-        <div class="search-register-icon"><img src="../../static/icons/search-register.svg" alt="" width="26" height="26"></div>
+        <div class="search-register-icon"><img data-theme-light="../../static/icons/search-register.svg" data-theme-dark="../../static/icons/search-register-dark.svg" src="../../static/icons/search-register.svg" alt="" width="26" height="26"></div>
         <div class="search-register-copy">
           <h2 id="search-register-title">아직 내 물건을 찾지 못했나요?</h2>
           <p>검색 지역이나 기간을 넓혀보세요. 분실물의 특징을 등록해 두는 것도 도움이 돼요.</p>

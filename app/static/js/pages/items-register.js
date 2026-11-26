@@ -13,10 +13,25 @@
   const maxPhotos = 5;
   const errorBox = document.querySelector("#registration-error");
   const loginLink = document.querySelector("#registration-login");
-  const submitLabel = previewButton.textContent;
+  const editId = new URLSearchParams(location.search).get('edit');
+  const submitLabel = editId ? '변경 내용 저장' : previewButton.textContent;
   const reportType = form.id === "lost-item-form" ? "lost" : "found";
   let pendingSubmission = null;
   let pending = false;
+  let revision;
+
+  // 이미 등록된 지역을 제안하며, 처음 등록하는 지역도 직접 입력할 수 있습니다.
+  const districts = form.querySelector('#district-options');
+  EumItems.filters().then((result) => {
+    if (!result.ok) return;
+    const update = () => {
+      const names = result.regions[form.elements.province.value] || [];
+      districts.replaceChildren(...names.map((name) => new Option(name, name)));
+    };
+    form.elements.province.addEventListener('change', update);
+    form.addEventListener('eum:location-loaded', update);
+    update();
+  });
 
   // 재시도에는 같은 키를 사용합니다. 입력 원문 대신 해시만 세션 저장소에 둡니다.
   async function requestKey(data) {
@@ -51,7 +66,7 @@
   }
 
   function showLogin() {
-    loginLink.href = `../auth/login.html?next=${encodeURIComponent(location.pathname)}`;
+    loginLink.href = `../auth/login.html?next=${encodeURIComponent(location.pathname + location.search)}`;
     loginLink.hidden = false;
   }
 
@@ -66,7 +81,7 @@
   function syncPhotos() {
     const transfer = new DataTransfer();
     for (const { file } of selected) {
-      transfer.items.add(file);
+      if (file) transfer.items.add(file);
     }
     photos.files = transfer.files;
     previews.hidden = selected.length === 0;
@@ -82,6 +97,27 @@
     photoError.hidden = !message;
   }
 
+  function appendPreview(file, url) {
+    const item = document.createElement("li");
+    const image = document.createElement("img");
+    const remove = document.createElement("button");
+    const entry = { file, image, remove, url };
+    image.src = url;
+    remove.type = "button";
+    remove.textContent = "제거";
+    remove.addEventListener("click", () => {
+      selected.splice(selected.indexOf(entry), 1);
+      if (file) URL.revokeObjectURL(url);
+      item.remove();
+      showPhotoError("");
+      syncPhotos();
+      addButton.focus();
+    });
+    item.append(image, remove);
+    previews.append(item);
+    selected.push(entry);
+  }
+
   function addPhotos(files) {
     const errors = new Set();
     for (const file of files) {
@@ -93,25 +129,7 @@
         errors.add("사진은 최대 5장까지 추가할 수 있어요.");
         break;
       }
-      const item = document.createElement("li");
-      const image = document.createElement("img");
-      const remove = document.createElement("button");
-      const url = URL.createObjectURL(file);
-      const entry = { file, image, remove, url };
-      image.src = url;
-      remove.type = "button";
-      remove.textContent = "제거";
-      remove.addEventListener("click", () => {
-        selected.splice(selected.indexOf(entry), 1);
-        URL.revokeObjectURL(url);
-        item.remove();
-        showPhotoError("");
-        syncPhotos();
-        addButton.focus();
-      });
-      item.append(image, remove);
-      previews.append(item);
-      selected.push(entry);
+      appendPreview(file, URL.createObjectURL(file));
     }
     showPhotoError([...errors].join(" "));
     syncPhotos();
@@ -142,14 +160,42 @@
     event.target.removeAttribute("aria-invalid");
   });
 
+  async function loadEdit() {
+    document.querySelector('h1').textContent = reportType === 'found' ? '습득물 수정' : '분실물 수정';
+    form.inert = true;
+    previewButton.disabled = true;
+    previewButton.textContent = '물품 정보를 불러오는 중…';
+    const response = /^[1-9]\d*$/.test(editId) ? await EumItems.editable(editId) : null;
+    form.inert = false;
+    previewButton.textContent = submitLabel;
+    if (!response?.ok || response.item.reportType !== reportType) {
+      showRegistrationError(response?.message || '수정할 물품을 찾을 수 없어요.');
+      if (response?.code === 'NOT_LOGGED_IN') showLogin();
+      return;
+    }
+    const { fields, photoUrls } = response.item;
+    revision = response.item.revision;
+    for (const [name, value] of Object.entries(fields)) {
+      const input = form.elements.namedItem(name);
+      if (input) input.value = value ?? '';
+    }
+    form.dispatchEvent(new Event('eum:location-loaded'));
+    description.dispatchEvent(new Event('input'));
+    form.querySelectorAll('input[type="date"], input[type="time"]').forEach((field) => field.dispatchEvent(new Event('input')));
+    photoUrls.forEach((url) => appendPreview(null, url));
+    syncPhotos();
+    form.querySelector('.register-actions a').href = EumItems.detailUrl(editId);
+    previewButton.disabled = false;
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (pending || !form.reportValidity()) return;
+    if (pending || (editId && !revision) || !form.reportValidity()) return;
     errorBox.hidden = true;
     loginLink.hidden = true;
     pending = true;
     previewButton.disabled = true;
-    previewButton.textContent = "등록 중…";
+    previewButton.textContent = editId ? '저장 중…' : '등록 중…';
     form.setAttribute("aria-busy", "true");
     try {
       const auth = await EumAuth.me();
@@ -160,15 +206,21 @@
       }
       const data = new FormData(form);
       data.set("report-type", reportType);
-      // 회원이 바뀌면 새로운 요청으로 취급합니다.
-      data.set("submission-user", String(auth.user.id));
-      data.set("submission-key", await requestKey(data));
-      const result = await EumItems.register(data);
+      if (editId) {
+        data.set('revision', revision);
+        selected.filter(({ file }) => !file).forEach(({ url }) => data.append('retained-photo', url));
+      } else {
+        data.set("submission-user", String(auth.user.id));
+        data.set("submission-key", await requestKey(data));
+        await window.EumItemLocation?.fillCoordinates(data);
+      }
+      const result = editId ? await EumItems.edit(editId, data) : await EumItems.register(data);
       if (!result.ok) {
         showRegistrationError(result.message, result.field);
         if (result.code === "NOT_LOGGED_IN") showLogin();
         return;
       }
+      if (editId) { location.assign(EumItems.detailUrl(editId)); return; }
       try { sessionStorage.removeItem(`eum.itemSubmission.${reportType}`); } catch { /* 저장소 접근 불가 */ }
       location.assign(`${previewButton.dataset.completeUrl}?id=${encodeURIComponent(result.item.id)}`);
     } catch {
@@ -180,4 +232,5 @@
       form.removeAttribute("aria-busy");
     }
   });
+  if (editId) loadEdit();
 })();

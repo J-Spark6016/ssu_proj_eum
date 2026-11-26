@@ -10,3 +10,6 @@ venv/
 # 로컬 전용 작업 메모
 PROJECT_CONTEXT.md
 .DS_Store
+# 로컬 설정 파일(.env.off 등). 예시 파일만 올립니다.
+.env.*
+!.env.example

@@ -6,16 +6,17 @@ import re
 import mysql.connector
 
 from app import create_app
+from scripts.schema_upgrades import item_photos_changes
 
 
 def initialize_items(settings, *, drop_empty_items=False):
     schema = Path(__file__).with_name("mysql_schema.sql").read_text(encoding="utf-8")
     statements = re.findall(
-        r"^CREATE TABLE IF NOT EXISTS (?:found_items|item_photos) \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
+        r"^CREATE TABLE IF NOT EXISTS (?:found_items|item_photo_assets|item_photos|item_inquiries) \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
         schema, re.MULTILINE | re.DOTALL,
     )
-    if len(statements) != 2:
-        raise ValueError("found_items와 item_photos의 생성 SQL을 확인해 주세요.")
+    if len(statements) != 4:
+        raise ValueError("물품, 사진, 문의 테이블의 생성 SQL을 확인해 주세요.")
     # 신규 DB와 기존 DB가 같은 열 정의를 사용하도록 스키마 파일에서 읽습니다.
     definitions = dict(re.findall(r"^    ([a-z_]+) ([^\n]+)", statements[0], re.MULTILINE))
     definitions = {name: definition.rstrip(",") for name, definition in definitions.items()}
@@ -93,7 +94,8 @@ def _initialize(cursor, statements, definitions, drop_empty_items):
         cursor.execute("SELECT COUNT(*) AS n FROM item_photos")
         if cursor.fetchone()["n"]:
             raise ValueError("item_photos에 기존 사진이 있어 연결을 바꾸지 않았습니다. 사진 이관을 먼저 확인해 주세요.")
-    photo_changes = []
+    # 기존 사진 테이블의 URL 조회용 인덱스
+    photo_changes = item_photos_changes(cursor)
     for row in legacy_keys:
         name = row["CONSTRAINT_NAME"].replace("`", "``")
         photo_changes.append(f"DROP FOREIGN KEY `{name}`")
@@ -125,7 +127,7 @@ def main():
         if isinstance(error, ValueError):
             raise SystemExit(str(error)) from None
         raise SystemExit(f"DB 스키마 준비 실패 ({type(error).__name__}, {error.errno}). 연결 상태를 확인해 주세요.") from None
-    print("found_items 통합과 item_photos 연결 준비 완료")
+    print("물품, 사진, 문의 테이블 준비 완료")
 
 
 if __name__ == "__main__":

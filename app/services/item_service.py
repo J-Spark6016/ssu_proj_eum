@@ -5,19 +5,22 @@ import io
 import re
 import warnings
 from datetime import date, datetime, time, timezone
-from pathlib import Path
 from uuid import UUID, uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from ..repositories.mysql_item_repository import ItemRepositoryError
+from ..repositories.mysql_item_repository import ExistingInquiryError, StaleItemError
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 MAX_PHOTOS = 5
+MAX_PHOTO_EDGE = 2048
+MAX_STORED_PNG_BYTES = 5 * 1024 * 1024
+CONTENT_TYPES = {"jpg": "image/jpeg", "png": "image/png"}
 CATEGORIES = ("지갑", "휴대폰", "이어폰", "가방", "우산", "의류", "기타")
 PROVINCES = {"서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시",
              "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도",
              "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"}
+PHOTO_NAME_PATTERN = re.compile(r"[0-9a-f]{32}\.(jpg|png)")
 
 
 class ItemError(Exception):
@@ -32,14 +35,16 @@ def _text(form, field, maximum, required=True):
     return value or None
 
 
-def normalize_item(form):
+def normalize_item(form, *, new=True):
     report_type = form.get("report-type")
     if report_type not in {"lost", "found"}:
         raise ItemError(400, "INVALID_FIELD", "분실·습득 구분을 확인해 주세요.", "report-type")
-    try:
-        submission_key = str(UUID(form.get("submission-key", "")))
-    except (ValueError, AttributeError):
-        raise ItemError(400, "INVALID_SUBMISSION", "등록 요청을 새로 시작해 주세요.") from None
+    submission_key = None
+    if new:
+        try:
+            submission_key = str(UUID(form.get("submission-key", "")))
+        except (ValueError, AttributeError):
+            raise ItemError(400, "INVALID_SUBMISSION", "등록 요청을 새로 시작해 주세요.") from None
     prefix = "lost" if report_type == "lost" else "found"
     try:
         occurred_date = date.fromisoformat(form.get(f"{prefix}-date", ""))
@@ -55,6 +60,17 @@ def normalize_item(form):
     data = {"submission_key": submission_key, "report_type": report_type, "occurred_date": occurred_date,
             "occurred_time": occurred_time, "latitude": None, "longitude": None,
             "consented_at": datetime.now(timezone.utc).replace(tzinfo=None)}
+    lat = form.get("latitude", form.get("lat", "")).strip()
+    lng = form.get("longitude", form.get("lng", "")).strip()
+    if lat or lng:
+        try:
+            latitude, longitude = float(lat), float(lng)
+        except ValueError:
+            latitude = longitude = float("nan")
+        if -90 <= latitude <= 90 and -180 <= longitude <= 180:
+            data.update(latitude=latitude, longitude=longitude)
+        elif "latitude" in form or "longitude" in form:
+            raise ItemError(400, "INVALID_LOCATION", "지도 위치를 다시 선택해 주세요.", f"{prefix}-place")
     for column, field, maximum, required in (
         ("title", "item-name", 100, True), ("category", "category", 30, True),
         ("description", "description", 1000, True), ("province", "province", 30, True),
@@ -101,22 +117,38 @@ def normalize_photos(files):
                         raise ValueError("Unsupported image")
                     image = ImageOps.exif_transpose(source).convert("RGB" if file_format == "JPEG" else "RGBA")
                     image.info.clear()
-                    output = io.BytesIO()
-                    image.save(output, format=file_format)
-                    result.append(("jpg" if file_format == "JPEG" else "png", output.getvalue()))
+                    image.thumbnail((MAX_PHOTO_EDGE, MAX_PHOTO_EDGE), Image.Resampling.LANCZOS)
+                    result.append(_encode(image, file_format))
         except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning):
             raise ItemError(400, "INVALID_PHOTOS", "JPG·PNG 사진을 확인해 주세요. 사진은 최대 2,500만 화소까지 지원해요.", "photos") from None
     return result
 
 
+def _encode(image, file_format):
+    output = io.BytesIO()
+    if file_format == "PNG":
+        image.save(output, format="PNG", optimize=True)
+        if output.tell() <= MAX_STORED_PNG_BYTES:
+            return "png", output.getvalue()
+        background = Image.new("RGB", image.size, "white")
+        background.paste(image, mask=image.getchannel("A"))
+        image, output = background, io.BytesIO()
+    image.save(output, format="JPEG", quality=85, optimize=True)
+    return "jpg", output.getvalue()
+
+
+def _photo_records(photos):
+    return [{"url": f"/api/items/photos/{uuid4().hex}.{extension}",
+             "content_type": CONTENT_TYPES[extension], "data": data} for extension, data in photos]
+
+
 class ItemService:
-    def __init__(self, repository, upload_dir: Path):
+    def __init__(self, repository):
         self.repository = repository
-        self.upload_dir = upload_dir
 
     def _require_repository(self):
         if self.repository is None:
-            raise ItemError(503, "DB_NOT_CONFIGURED", "등록하려면 MySQL 연결 설정이 필요합니다.")
+            raise ItemError(503, "DB_NOT_CONFIGURED", "물품을 등록하거나 관리하려면 MySQL 연결 설정이 필요해요.")
 
     def get(self, user_id, item_id):
         self._require_repository()
@@ -131,31 +163,63 @@ class ItemService:
         existing = self.repository.find_submission(user_id, data["submission_key"])
         if existing:
             return existing
+        return self.repository.create(user_id, data, _photo_records(normalize_photos(files)))
+
+    def photo(self, filename):
+        if self.repository is not None:
+            return self.repository.find_photo(f"/api/items/photos/{filename}")
+        return None
+
+    def list_owned(self, user_id, filters):
+        self._require_repository()
+        return self.repository.search(filters, owner_id=user_id)
+
+    def editable(self, user_id, item_id):
+        self._require_repository()
+        return self._owned_result(self.repository.editable(user_id, item_id))
+
+    def edit(self, user_id, item_id, form, files):
+        self._require_repository()
+        data = normalize_item(form, new=False)
+        retained = list(dict.fromkeys(form.getlist("retained-photo")))
         photos = normalize_photos(files)
-        paths = []
-        urls = []
+        if len(retained) + len(photos) > MAX_PHOTOS:
+            raise ItemError(400, "INVALID_PHOTOS", "사진은 최대 5장까지 등록할 수 있어요.", "photos")
+        revision = form.get("revision", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", revision):
+            raise ItemError(400, "INVALID_REVISION", "수정 화면을 다시 열어 주세요.")
         try:
-            if photos:
-                self.upload_dir.mkdir(parents=True, exist_ok=True)
-            for extension, content in photos:
-                filename = f"{uuid4().hex}.{extension}"
-                path = self.upload_dir / filename
-                paths.append(path)
-                with path.open("xb") as output:
-                    output.write(content)
-                urls.append(f"/api/items/photos/{filename}")
-            item = self.repository.create(user_id, data, urls)
-        except ItemRepositoryError as error:
-            # COMMIT 응답이 유실됐다면 저장됐을 수 있으므로 참조 가능한 사진을 보존합니다.
-            if not error.outcome_unknown:
-                for path in paths:
-                    path.unlink(missing_ok=True)
-            raise
-        except Exception:
-            for path in paths:
-                path.unlink(missing_ok=True)
-            raise
-        for path, url in zip(paths, urls):
-            if url not in item["photoUrls"]:
-                path.unlink(missing_ok=True)
-        return item
+            self._owned_result(self.repository.edit(user_id, item_id, data, retained, _photo_records(photos), revision))
+        except StaleItemError:
+            raise ItemError(409, "STALE_ITEM", "게시글이 변경됐어요. 수정 화면을 다시 열어 주세요.") from None
+
+    def resolve(self, user_id, item_id):
+        self._require_repository()
+        return self._owned_result(self.repository.resolve(user_id, item_id))
+
+    def remove(self, user_id, item_id):
+        self._require_repository()
+        self._owned_result(self.repository.remove(user_id, item_id))
+
+    def inquiries(self, user_id, item_id):
+        self._require_repository()
+        return self._owned_result(self.repository.inquiries(user_id, item_id))
+
+    def inquire(self, user_id, item_id, message):
+        self._require_repository()
+        try:
+            if not self.repository.inquire(user_id, item_id, message):
+                raise ItemError(404, "INQUIRY_UNAVAILABLE", "이 게시글에는 문의를 보낼 수 없어요.")
+        except ExistingInquiryError:
+            raise ItemError(409, "INQUIRY_EXISTS", "이 물품에 이미 문의를 보냈어요.") from None
+
+    def reply(self, user_id, item_id, inquiry_id, message):
+        self._require_repository()
+        if not self.repository.reply(user_id, item_id, inquiry_id, message):
+            raise ItemError(404, "INQUIRY_UNAVAILABLE", "답변할 문의를 찾을 수 없어요.")
+
+    @staticmethod
+    def _owned_result(result):
+        if result is None:
+            raise ItemError(404, "ITEM_NOT_FOUND", "등록 정보를 찾을 수 없어요.")
+        return result

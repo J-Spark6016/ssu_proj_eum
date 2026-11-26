@@ -1,6 +1,5 @@
 // 홈 화면: 구글 타임라인 파일(또는 저장된 경로)로 내 이동 경로를 지도에 그리고, 경로 주변 습득물을 보여 준다.
 //  - 타임라인 파일은 브라우저에서만 분석한다. 서버에는 사용자가 "경로 저장"을 누른 경로(단순화된 좌표)만 보낸다.
-//  - 습득물은 현재 임시 샘플 데이터다. (서버: app/repositories/found_item_repository.py)
 (function () {
   var openBtn = document.getElementById("journey-open");
   var dialog = document.getElementById("journey-dialog");
@@ -40,6 +39,7 @@
   var itemMarkers = {};      // 습득물 id → 마커
   var itemCards = {};        // 습득물 id → 목록 카드
   var infoWindow = null;
+  var activeInfo = null;
   var userLoc = window.eumUserLocation || null;  // 내 위치 { lat, lng, fallback }. 못 받으면 fallback: true(동작구 중심)
   var matchSeq = 0;          // 오래된 매칭 응답이 최신 화면을 덮어쓰지 않게 한다.
   window.eumJourney = { get route() { return current && current.route; } };
@@ -68,7 +68,17 @@
     frag.appendChild(a);
     return frag;
   }
-  function whenMap() { return window.eumHomeMapReady || Promise.reject(new Error("NO_MAP")); }
+  function whenMap() {
+    return (window.eumHomeMapReady || Promise.reject(new Error("NO_MAP"))).then(function (map) {
+      return window.eumHomeMap || map;
+    });
+  }
+  window.addEventListener("eum:mapreplaced", function (event) {
+    var map = event.detail.map;
+    overlays.forEach(function (overlay) { overlay.setMap(map); });
+    Object.keys(itemMarkers).forEach(function (id) { itemMarkers[id].setMap(map); });
+    if (infoWindow && activeInfo) infoWindow.open({ map: map, anchor: activeInfo, shouldFocus: false });
+  });
 
   // ── 타임라인 파일 선택·분석 ──────────────────────────────────────
   openBtn.addEventListener("click", function () {
@@ -182,7 +192,7 @@
     route.paths.forEach(function (pts) { addLine(pts, primary); });
     route.activities.forEach(function (a) { addLine(a.points, colorFor(a.mode)); });
 
-    if (!infoWindow) infoWindow = new google.maps.InfoWindow();
+    ensureInfoWindow();
     route.visits.forEach(function (v) {
       var pos = { lat: v.lat, lng: v.lng };
       bounds.extend(pos);
@@ -198,8 +208,15 @@
     return overlays.length ? bounds : null;
   }
 
+  function ensureInfoWindow() {
+    if (infoWindow) return;
+    infoWindow = new google.maps.InfoWindow();
+    infoWindow.addListener("closeclick", function () { activeInfo = null; });
+  }
   function showInfo(marker, title, subtitle) {
-    var box = el("div");
+    ensureInfoWindow();
+    activeInfo = marker;
+    var box = el("div", "eum-map-info");
     box.style.fontSize = "13px";
     box.appendChild(el("strong", null, title));
     if (subtitle) { box.appendChild(el("br")); box.appendChild(document.createTextNode(subtitle)); }
@@ -240,6 +257,7 @@
     clearRouteOverlays();
     clearItems();
     if (infoWindow) infoWindow.close();
+    activeInfo = null;
     current = null;
     caption.hidden = true;
     setNote("");
@@ -432,4 +450,6 @@
     li.append(info, loadBtn, delBtn);
     return li;
   }
+
+  if (location.hash === '#journey-open') openBtn.click();
 })();

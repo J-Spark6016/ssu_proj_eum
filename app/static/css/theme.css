@@ -1,0 +1,30 @@
+/* Shared controls and approved extensions for states absent from Figma. */
+.theme-toggle { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-switch); color: var(--color-ink); }
+.theme-toggle:hover { background: var(--color-soft); border-color: var(--color-primary); }
+.theme-toggle img { grid-area: 1 / 1; }
+.theme-sun, [data-theme="dark"] .theme-moon { display: none; }
+[data-theme="dark"] .theme-sun { display: block; }
+.account-nav { gap: 16px; }
+:is(input, select, textarea) { color: var(--color-ink); background-color: var(--color-input); accent-color: var(--color-primary); }
+:is(.login-field input, .register-field > input, .register-field select, .register-textarea, .lost-register-place input, .filter-fields select, .dates label, .login-checkbox) { background-color: var(--color-input); border-color: var(--color-line); }
+.register-textarea textarea { background: var(--color-input); }
+.filter-fields option { background: var(--color-input); color: var(--color-ink); }
+.login-field input::placeholder { color: var(--color-muted); opacity: 1; }
+.login-remember input:checked + .login-checkbox { background: var(--color-button); }
+.journey-range input, .nearby-filter select { border: 1px solid var(--color-line); border-radius: 8px; }
+.register-previews button { color: var(--color-ink); }
+.register-secondary:hover { background: var(--color-soft); color: var(--color-ink); }
+.button:disabled, .journey-dialog-foot .button:disabled, .filter-fields .button:disabled, .filter-fields:has(#date-range-error:not([hidden])) .button:disabled { background: var(--color-disabled); color: var(--color-disabled-ink); opacity: 1; cursor: not-allowed; filter: none; }
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.home-search:focus-within, .register-textarea:focus-within { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+:is(input, select, textarea)[aria-invalid="true"], .dates label:has([aria-invalid="true"]) { border-color: var(--color-error); }
+.register-textarea:has([aria-invalid="true"]) { border-color: var(--color-error); }
+.register-nav-links, .journey-dialog, .map-detail { box-shadow: var(--shadow-popup); }
+.map-item-select[aria-pressed="true"] { border-color: var(--color-primary); }
+[data-theme="dark"] .map-image { width: 100%; height: 100%; left: 0; top: 0; }
+.map-item-select:hover, .found-item-card:hover { background: var(--color-soft); }
+/* Only our InfoWindow content is styled; SDK internal elements are untouched. */
+.eum-map-info { color: var(--color-ink); background: var(--color-surface); padding: 8px; border-radius: 8px; }
+@media (max-width: 760px) {
+  .account-nav { flex-wrap: wrap; }
+}
