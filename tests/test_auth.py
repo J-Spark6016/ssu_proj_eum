@@ -22,6 +22,12 @@ def login(client, login_id, password):
     return client.post("/api/auth/login", json={"loginId": login_id, "password": password})
 
 
+def test_signup_does_not_issue_recovery_codes(client):
+    result = client.post("/api/auth/signup", json={"loginId": "newuser1", "password": "newpass1!"})
+    assert result.status_code == 201 and set(result.get_json()) == {"user"}
+    assert client.post("/api/auth/recovery-code", json={}).status_code == 404
+
+
 def test_login_success_sets_session(client):
     res = login(client, "test1234", "test1234!")
     assert res.status_code == 200

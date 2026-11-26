@@ -29,6 +29,11 @@ def _credentials() -> tuple[str, str]:
     return login_id.strip() if isinstance(login_id, str) else "", password if isinstance(password, str) else ""
 
 
+def session_user():
+    user_id = session.get("user_id")
+    return _service().get_user(user_id) if user_id is not None else None
+
+
 @bp.post("/login")
 def login():
     login_id, password = _credentials()
@@ -53,8 +58,7 @@ def logout():
 
 @bp.get("/me")
 def me():
-    user_id = session.get("user_id")
-    user = _service().get_user(user_id) if user_id is not None else None
+    user = session_user()
     if user is None:
         session.clear()
         return _error(401, "NOT_LOGGED_IN", "로그인이 필요합니다.")
