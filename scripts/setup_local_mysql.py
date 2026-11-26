@@ -211,7 +211,7 @@ def setup(start_only: bool) -> None:
         user="eum_app", password=credentials["app"], database="eum_dev", **connection_options(),
     ) as connection, connection.cursor(buffered=True) as cursor:
         cursor.execute("SHOW TABLES")
-        expected = {"users", "found_items", "item_photos", "user_routes"}
+        expected = {"users", "found_items", "item_photos", "item_inquiries", "user_routes"}
         if not expected <= {row[0] for row in cursor.fetchall()}:
             raise ValueError("로컬 DB에 프로젝트 테이블이 준비되지 않았습니다.")
     if not start_only:

@@ -21,7 +21,7 @@ class FoundItem:
     province: str = ""  # 시·도 (예: 서울특별시)
     district: str = ""  # 시·군·구 (예: 동작구)
     report_type: str = "found"
-    photo_url: str | None = None  # 대표 사진(첫 번째 사진) 주소. 사진이 없으면 None
+    photo_url: str | None = None
 
     @property
     def found_at_ms(self) -> int:
@@ -57,6 +57,10 @@ class FoundItemRepository(ABC):
     def regions(self) -> list[tuple[str, str]]:
         """목록 필터에 쓰는 등록 물품의 (시·도, 시·군·구) 조합."""
 
+    @abstractmethod
+    def public_detail(self, item_id: int) -> dict | None:
+        """공개 가능한 물품 정보만 반환합니다."""
+
 
 @dataclass
 class ItemFilters:
@@ -68,34 +72,30 @@ class ItemFilters:
     end: date | None = None
     limit: int = 200
     report_type: str = ""
-    keyword: str = ""  # 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소 중 어딘가에 있어야 함
-    bbox: tuple[float, float, float, float] | None = None  # 지도 화면 범위 (min_lat, max_lat, min_lng, max_lng)
-
-    @property
-    def words(self) -> list[str]:
-        return self.keyword.split()[:5]
-
-    def in_bbox(self, item: FoundItem) -> bool:
-        if self.bbox is None:
-            return True
-        if item.lat is None or item.lng is None:
-            return False
-        min_lat, max_lat, min_lng, max_lng = self.bbox
-        return min_lat <= item.lat <= max_lat and min_lng <= item.lng <= max_lng
+    terms: tuple[str, ...] = ()
+    bounds: tuple[float, float, float, float] | None = None
+    active_only: bool = False
 
     def matches(self, item: FoundItem) -> bool:
         day = item.found_at.astimezone(KST).date()
-        text = f"{item.title} {item.category} {item.place_name}".lower()
         return (
-            self.in_bbox(item) and
-            all(word.lower() in text for word in self.words)
-            and (not self.province or item.province == self.province)
+            (not self.province or item.province == self.province)
             and (not self.district or item.district == self.district)
             and (not self.category or item.category == self.category)
             and (not self.report_type or item.report_type == self.report_type)
             and (self.start is None or day >= self.start)
             and (self.end is None or day <= self.end)
+            and all(term.casefold() in f"{item.title} {item.category} {item.place_name}".casefold()
+                    for term in self.terms)
+            and (self.bounds is None or self._in_bounds(item))
+            and (not self.active_only or item.status not in {"resolved", "반환완료", "찾기완료"})
         )
+
+    def _in_bounds(self, item: FoundItem) -> bool:
+        south, north, west, east = self.bounds
+        if item.lat is None or item.lng is None or not south <= item.lat <= north:
+            return False
+        return west <= item.lng <= east if west <= east else item.lng >= west or item.lng <= east
 
 
 def _t(month: int, day: int, hour: int, minute: int) -> datetime:
@@ -142,3 +142,9 @@ class MemoryFoundItemRepository(FoundItemRepository):
 
     def regions(self) -> list[tuple[str, str]]:
         return sorted({(i.province, i.district) for i in self._items if i.province})
+
+    def public_detail(self, item_id: int) -> dict | None:
+        item = next((item for item in self._items if item.id == item_id), None)
+        if item is None:
+            return None
+        return {**item.to_public_dict(), "type": item.report_type, "photoUrls": []}

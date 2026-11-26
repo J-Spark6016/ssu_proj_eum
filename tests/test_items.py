@@ -126,7 +126,21 @@ def test_filter_options(client):
     assert "지갑" in data["categories"]
 
 
-# ── 검색어 (keyword) ────────────────────────────────────────
+def test_list_applies_keyword_terms_and_map_bounds(client):
+    assert titles(search(client, keyword="지갑 검정")) == ["검정 가죽 지갑"]
+    assert titles(search(client, keyword="%")) == []
+    assert titles(search(client, south=37.512, north=37.514, west=126.9425, east=126.944)) == ["검정 가죽 지갑"]
+    for params in ({"south": 37.512}, {"south": 38, "north": 37, "west": 126, "east": 127}):
+        assert search(client, **params).get_json()["code"] == "INVALID_BOUNDS"
+
+
+def test_public_detail_has_its_own_route(client):
+    assert client.get("/api/items/1").status_code == 401
+    response = client.get("/api/items/public/1")
+    assert response.get_json()["item"]["title"] == "검정 가죽 지갑"
+    assert "contact" not in response.get_json()["item"]
+    assert client.get("/api/items/public/9999").status_code == 404
+
 
 def test_keyword_matches_every_word_in_title_category_or_place(client):
     assert set(titles(search(client, keyword="검정 지갑"))) == {"검정 가죽 지갑"}
@@ -138,7 +152,7 @@ def test_keyword_matches_every_word_in_title_category_or_place(client):
 
 def test_keyword_combines_with_filters_and_rejects_long_input(client):
     assert titles(search(client, keyword="지갑", startDate="2026-11-11")) == ["학생증이 든 카드지갑"]
-    assert search(client, keyword="가" * 51).status_code == 400
+    assert search(client, keyword="가" * 101).status_code == 400
 
 
 # ── 지도에서 찾기: 지도 화면 범위(bbox) 검색 ──

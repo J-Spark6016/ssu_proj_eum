@@ -73,6 +73,8 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 - 로컬 MySQL(`setup_local_mysql`)을 쓰는 경우: `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql`을 한 번 다시 실행하면 칸이 추가됩니다. (데이터는 그대로입니다)
 - 공용 DB 등 직접 연결한 경우: `python -m scripts.init_items_db` 또는 SQL editor에서 `scripts/migrate_003_item_photos_blob.sql` 실행.
 같은 요청을 재시도하면 중복 등록되지 않도록 `submission_key`를 사용합니다.
+공개 상세 화면에서 사진과 물품 정보를 볼 수 있습니다. 작성자는 **내 등록 목록**에서 게시글을 열어 수정하거나
+반환·찾기 완료로 바꾸고 삭제할 수 있습니다. 물품 문의와 답변은 작성자와 해당 문의를 보낸 계정으로 조회합니다.
 
 이전 `items` 구조의 DB를 이관할 때만 `.venv\Scripts\python.exe -m scripts.init_items_db --drop-empty-items`로
 `found_items`에 등록용 필드를 추가하고 사진의 외래 키를 연결합니다.
@@ -100,6 +102,7 @@ login.js (화면) → static/js/api/auth.js (API 호출) → routes/auth.py (/ap
 
 `user` 형식: `{ "id": 1, "loginId": "test1234", "nickname": "테스트" }`
 
+
 ## 이동 경로 (구글 타임라인)
 
 홈 화면의 **내 이동 경로 불러오기**로 구글 지도 앱에서 내보낸 타임라인 JSON을 올리면, 선택한 기간의 경로를 지도에 그리고 경로 주변 습득물을 보여 줍니다.
@@ -123,18 +126,40 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 
 - 주변 습득물 조건: 경로(선·방문 지점)에서 반경 이내이고, **사용자가 그 근처를 지나간 뒤에 습득된** 물건.
 - MySQL 접속 설정이 있으면 `found_items`에서 `report_type='found'`인 좌표가 있는 습득물을 조회합니다.
-  MySQL을 설정하지 않은 개발 환경에서만 `SAMPLE_ITEMS`를 사용합니다(`SEED_SAMPLE_ITEMS=0`으로 끔).
+  MySQL을 설정하지 않은 상태에서는 빈 물품 목록으로 시작합니다.
 - 지도는 Google Maps JavaScript API를 씁니다. 키는 `static/js/config.js`에 설정하고, Google Cloud Console에서 HTTP 리퍼러 제한을 겁니다.
+
+## 서울시 대중교통 습득물 API
+
+**분실·습득 목록 → 공공데이터**에서 서울시 대중교통 습득물을 검색합니다.
+지도에서는 **공공데이터 함께 보기**를 켜면 현재 검색 결과에 서울시 습득물을 함께 표시합니다.
+
+로컬 `.env` 또는 배포 서비스의 환경 변수에 다음 키를 등록하고 Flask를 다시 시작합니다.
+
+| 환경 변수 | 발급처와 기능 |
+|---|---|
+| `SEOUL_OPEN_DATA_KEY` | [서울 열린데이터광장](https://data.seoul.go.kr/dataList/OA-15490/A/1/datasetView.do)의 `lostArticleInfo` 인증키 |
+
+최대 300건 범위에서 물품명·장소·수령 업체를 검색합니다.
+지도 핀은 보관 장소나 수령 업체 이름이 교통시설 좌표 파일에서 한 곳과 일치할 때 표시합니다.
+좌표가 없는 항목도 목록에서 장소를 확인하고 검색 가능한 장소명은 Google 지도에서 열 수 있습니다.
+
+좌표 파일은 [서울시 지하철역](https://t-data.seoul.go.kr/dataprovide/trafficdataviewfile.do?data_id=36),
+[국토교통부 버스정류장](https://www.data.go.kr/data/15067528/fileData.do) 중 수도권 정류장,
+[전국 버스 차고지](https://www.data.go.kr/data/15155697/standard.do)의 공개 좌표를 사용합니다.
+좌표를 갱신하려면 각 사이트에서 CSV를 내려받고 `python -m scripts.build_public_locations 지하철역.csv 정류장.csv 차고지.csv`를 실행합니다.
 
 ## MySQL 연결
 
 ### Windows 프로젝트 전용 DB
 
 위의 [Windows 실행 방법](#windows에서-처음-실행하기)은 MySQL 8.4를 다운로드해 `127.0.0.1:3306`에서 실행하고, [초기 스키마](scripts/mysql_schema.sql)로
-`eum_dev`에 `users`, `found_items`, `item_photos`, `user_routes`를 만듭니다.
+`eum_dev`에 `users`, `found_items`, `item_photos`, `item_inquiries`, `user_routes`를 만듭니다.
 PC마다 별도의 DB 계정, 인증서, 데이터가 `instance/mysql-local/`에 저장됩니다.
 기존 `.env`의 첫 설정은 `instance/mysql-local/previous.env`에 보관하며, 현재 `.env`는 로컬 DB 연결로 설정합니다.
 `--start`는 현재 `.env`에 선택한 연결을 유지합니다.
+이전 버전의 로컬 DB에 문의 테이블을 추가하려면 처음 설정 명령을 한 번 다시 실행합니다. 기존 MySQL 서버에서는
+관리 계정으로 앱 DB를 선택한 뒤 `scripts/mysql_schema.sql`을 다시 적용합니다. 이미 존재하는 테이블은 유지됩니다.
 
 ### 기존 MySQL 설치를 사용하는 경우
 
@@ -195,24 +220,26 @@ ssu_proj_eum/
 │  │  │  ├─ header.html           # [메모] 이전 공통 헤더 자리
 │  │  │  └─ footer.html           # [메모] 이전 공통 푸터 자리
 │  │  ├─ home/
-│  │  │  └─ index.html            # 01 홈 화면 (본문 준비 중)
+│  │  │  └─ index.html            # 홈 검색 및 이동 경로
 │  │  ├─ auth/
 │  │  │  ├─ login.html            # 로그인 화면 (로그인 API 연동)
 │  │  │  ├─ signup.html           # 회원가입 화면 (중복 확인·가입 API 연동)
-│  │  │  ├─ find-id.html          # 아이디 찾기 준비 중 화면
-│  │  │  └─ reset-password.html   # 비밀번호 재설정 준비 중 화면
+│  │  │  ├─ find-id.html          # 아이디 찾기 준비 화면
+│  │  │  └─ reset-password.html   # 비밀번호 재설정 준비 화면
 │  │  ├─ map/
-│  │  │  └─ index.html            # 지도에서 찾기 준비 중 화면
+│  │  │  └─ index.html            # 지도에서 습득물 찾기
 │  │  ├─ items/
-│  │  │  ├─ list.html             # 분실물 목록 준비 중 화면
+│  │  │  ├─ list.html             # 전체·내 분실물 목록
+│  │  │  ├─ search.html           # 키워드 검색 결과
+│  │  │  ├─ detail.html           # 물품 상세 및 문의·등록 관리
 │  │  │  ├─ register.html         # 습득물 등록 화면
 │  │  │  └─ register-complete.html # 습득물 등록 완료 화면
 │  │  ├─ journey/
-│  │  │  └─ index.html            # 이동 동선 탐색 준비 중 화면
+│  │  │  └─ index.html            # 이동 동선 탐색 진입 화면
 │  │  └─ info/
-│  │     ├─ guide.html            # 이용 안내 준비 중 화면
-│  │     ├─ terms.html            # 이용약관 준비 중 화면
-│  │     └─ privacy.html          # 개인정보처리방침 준비 중 화면
+│  │     ├─ guide.html            # 이용 안내
+│  │     ├─ terms.html            # 이용약관
+│  │     └─ privacy.html          # 개인정보처리방침
 │  └─ static/                     # 화면에서 사용하는 정적 파일
 │     ├─ css/
 │     │  ├─ tokens.css           # 공통 색상·서체·간격 변수

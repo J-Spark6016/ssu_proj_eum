@@ -15,6 +15,9 @@
   <script src="../../static/js/components/account-nav.js" defer></script>
   <script src="../../static/js/config.js" defer></script>
   <script src="../../static/js/api/items.js" defer></script>
+  <script src="../../static/js/config.js" defer></script>
+  <script src="../../static/js/maps.js" defer></script>
+  <script src="../../static/js/pages/item-location.js" defer></script>
   <script src="../../static/js/pages/items-register.js" defer></script>
   <link rel="stylesheet" href="../../static/css/theme.css">
 </head>
@@ -154,23 +157,15 @@
       </div>
       <div class="register-field">
         <label for="district">시·군·구 <span class="register-required">*</span></label>
-        <input maxlength="50" id="district" name="district" maxlength="50" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
+        <input id="district" name="district" maxlength="50" aria-describedby="district-error" type="text" placeholder="시·군·구를 입력해 주세요" required>
 
         <p class="register-error" id="district-error" role="alert" hidden>시·군·구 항목을 확인해 주세요.</p>
       </div>
       <div class="register-field register-wide">
         <label for="lost-place">상세 장소</label>
         <div class="lost-register-place">
-          <input maxlength="255" id="lost-place" name="lost-place" maxlength="255" type="text" placeholder="상세 장소를 입력해주세요" aria-describedby="lost-place-help lost-place-error">
-          <button class="button register-secondary" id="map-picker-toggle" type="button" aria-expanded="false" aria-controls="map-picker"><img data-theme-light="../../static/icons/lost-register-map.svg" data-theme-dark="../../static/icons/lost-register-map-dark.svg" src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> <span data-map-picker-label>지도에서 선택</span></button>
-        </div>
-        <p id="lost-place-help" class="register-help"><img data-theme-light="../../static/icons/lost-register-location.svg" data-theme-dark="../../static/icons/lost-register-location-dark.svg" src="../../static/icons/lost-register-location.svg" alt="" width="16" height="16"> 위치를 입력하거나 지도에서 선택해주세요.</p>
-        <div class="register-map-picker" id="map-picker" hidden>
-          <div class="register-map-canvas" id="map-picker-canvas" role="application" aria-label="위치 선택 지도"></div>
-          <div class="register-map-bar">
-            <p class="register-help" id="map-picker-status" aria-live="polite">지도를 눌러 위치를 찍어 주세요. 핀은 끌어서 옮길 수 있어요.</p>
-            <button class="button register-secondary" id="map-picker-clear" type="button" hidden>위치 지우기</button>
-          </div>
+          <input maxlength="255" id="lost-place" name="lost-place" data-item-place type="text" placeholder="상세 장소를 입력해주세요" aria-describedby="lost-place-help lost-place-error">
+          <button class="button register-secondary" type="button" data-location-open><img src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> 지도에서 선택</button>
         </div>
         <p class="register-error" id="lost-place-error" role="alert" hidden>상세 장소 항목을 확인해 주세요.</p>
       </div>
@@ -200,7 +195,7 @@
       </div></div>
       <div class="register-consent register-wide">
         <label for="consent"><input id="consent" name="consent" type="checkbox" aria-describedby="consent-details consent-error" required> 개인정보 수집 및 이용에 동의합니다. <span>(필수)</span></label>
-        <p class="register-help" id="consent-details">수집 항목: 이름, 휴대전화 번호, 이메일(선택) · 이용 목적: 분실물 확인 및 연락 안내<br>보유 기간: 등록일로부터 1년 또는 삭제 요청 시까지</p>
+        <p class="register-help" id="consent-details">수집 항목은 이름, 휴대전화 번호와 선택 입력한 이메일입니다. 분실물 확인과 연락 안내에 사용하며 게시글을 삭제할 때까지 보관합니다.</p>
         <p class="register-error" id="consent-error" role="alert" hidden>개인정보 수집 및 이용에 동의해 주세요.</p>
       </div>
       </div>

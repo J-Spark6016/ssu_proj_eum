@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 
-from flask import Flask, abort, redirect, send_from_directory
+from flask import Flask, abort, redirect, request, send_from_directory
 
 from .repositories.found_item_repository import MemoryFoundItemRepository, SAMPLE_ITEMS
 from .repositories.route_repository import MemoryRouteRepository
 from .repositories.user_repository import MemoryUserRepository
 from .services.auth_service import AuthService
+from .services.public_items import PublicItemService
 from .services.route_service import RouteService
 
 APP_DIR = Path(__file__).resolve().parent
@@ -34,30 +36,6 @@ def _load_dotenv(path: Path) -> None:
         os.environ.setdefault(key.strip(), value.strip())
 
 
-_PUBLIC_ITEM_MODULES = ("app.repositories.public_item_repository", "app.services.public_items")
-
-
-def _setup_public_items(app: Flask, user_repository) -> None:
-    """공공데이터(서울 열린데이터·경찰청 유실물) 습득물 기능을 연결합니다.
-
-    임시 안전장치: 해당 모듈 파일이 아직 저장소에 올라오지 않은 경우에도 서버가 켜지도록,
-    그 모듈이 없을 때만 경고를 남기고 건너뜁니다. 파일이 올라오면 그대로 동작합니다.
-    """
-    try:
-        from .repositories.public_item_repository import PublicItemRepository
-        from .services.public_items.service import PublicItemService
-        from .services.public_items.commands import register_commands
-    except ModuleNotFoundError as error:
-        if not (error.name or "").startswith(_PUBLIC_ITEM_MODULES):
-            raise  # 다른 패키지가 없는 경우는 숨기지 않습니다.
-        app.logger.warning("공공데이터 습득물 모듈이 없어 해당 기능 없이 실행합니다. (%s)", error.name)
-        return
-    public_repository = PublicItemRepository(
-        app.config['PUBLIC_ITEMS_SQLITE_PATH'], user_repository.settings if app.config['DB_HOST'] else None)
-    app.extensions['public_item_service'] = PublicItemService(public_repository, app.config)
-    register_commands(app)
-
-
 def create_app(config: dict | None = None) -> Flask:
     return configure_app(Flask(__name__, static_folder=None), config)
 
@@ -68,8 +46,8 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret-key"),
         SEED_TEST_USERS=os.environ.get("SEED_TEST_USERS", "1") == "1",
-        # MySQL을 설정하지 않은 환경의 이동 경로 주변 매칭 확인용 샘플
-        SEED_SAMPLE_ITEMS=os.environ.get("SEED_SAMPLE_ITEMS", "1") == "1",
+        # 테스트가 명시적으로 요청할 때만 이동 경로 매칭용 샘플을 사용합니다.
+        SEED_SAMPLE_ITEMS=False,
         MAX_CONTENT_LENGTH=52 * 1024 * 1024,  # 사진 5장(각 10MB)과 폼 데이터
         ITEM_UPLOAD_DIR=os.environ.get("ITEM_UPLOAD_DIR") or str(APP_DIR.parent / "instance" / "item-photos"),
         DB_HOST=os.environ.get("DB_HOST", ""),
@@ -79,6 +57,7 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         DB_USER=os.environ.get("DB_USER", ""),
         DB_PASSWORD=os.environ.get("DB_PASSWORD", ""),
         DB_SSL_CA=os.environ.get("DB_SSL_CA", ""),
+        SEOUL_OPEN_DATA_KEY=os.environ.get("SEOUL_OPEN_DATA_KEY", ""),
         SESSION_COOKIE_HTTPONLY=True,   # JS에서 세션 쿠키를 읽지 못하게
         SESSION_COOKIE_SAMESITE="Lax",  # 다른 사이트에서 보낸 요청에는 쿠키를 붙이지 않게
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
@@ -131,7 +110,7 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     from .services.item_service import ItemService
 
     app.extensions["item_service"] = ItemService(item_repository, Path(app.config["ITEM_UPLOAD_DIR"]))
-    _setup_public_items(app, user_repository)
+    app.extensions["public_item_service"] = PublicItemService(app.config["SEOUL_OPEN_DATA_KEY"])
 
     from .routes.auth import bp as auth_bp
     from .routes.items import bp as items_bp
@@ -143,6 +122,11 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     @app.get("/")
     def index():
         return redirect("/app/templates/home/index.html")
+
+    @app.get("/app/templates/items/search-empty.html")
+    def search_results():
+        query = urlencode(list(request.args.items(multi=True)))
+        return redirect("/app/templates/items/search.html" + (f"?{query}" if query else ""))
 
     @app.get("/app/<directory>/<path:filename>")
     def public_file(directory: str, filename: str):

@@ -1,6 +1,7 @@
 """EUM_MYSQL_INTEGRATION=1로 실제 MySQL의 기존 습득물·등록·매칭 연결을 검증합니다."""
 import io
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import mysql.connector
@@ -27,7 +28,7 @@ def mysql_app(tmp_path):
     finally:
         with mysql.connector.connect(**repo._settings) as connection, connection.cursor() as cursor:
             cursor.execute("DELETE FROM found_items WHERE user_id IN (SELECT id FROM users WHERE login_id = %s)", (login_id,))
-            cursor.execute("DELETE FROM users WHERE login_id = %s", (login_id,))
+            cursor.execute("DELETE FROM users WHERE login_id IN (%s, %s)", (login_id, login_id + "i"))
             connection.commit()
 
 
@@ -41,8 +42,7 @@ def _photo():
 def test_registration_and_matching_use_the_same_found_items(mysql_app):
     app, repo, user = mysql_app
     client = app.test_client()
-    with client.session_transaction() as session:
-        session["user_id"] = user.id
+    assert client.post("/api/auth/login", json={"loginId": user.login_id, "password": "Dbtest123!"}).status_code == 200
     saved = {}
     for report_type in ("lost", "found"):
         form = {
@@ -53,7 +53,8 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
             "contact-phone": "010-0000-0000", "consent": "on",
         }
         if report_type == "found":
-            form.update(custody="institution", **{"storage-place": "테스트 보관 장소"})
+            form.update(custody="institution", visibility="public", latitude="37.00123", longitude="126.00123",
+                        **{"storage-place": "테스트 보관 장소"})
         response = client.post(
             "/api/items", data={**form, "photos": _photo()}, content_type="multipart/form-data",
             headers={"X-Requested-With": "XMLHttpRequest"},
@@ -70,24 +71,34 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
         assert retry.get_json()["item"] == item
         assert repo.find(999999999, item["id"]) is None
 
-        public = app.test_client().get("/api/items", query_string={
+        visitor = app.test_client()
+        public = visitor.get("/api/items", query_string={
             "type": report_type, "province": "서울특별시", "district": "동작구", "category": "지갑",
-            "startDate": "2026-11-19", "endDate": "2026-11-19",
+            "startDate": "2026-11-19", "endDate": "2026-11-19", "keyword": "DB 검증",
         })
         assert public.status_code == 200, public.get_json()
         listed = public.get_json()["items"]
         assert all(entry["type"] == report_type for entry in listed)
         report = next(entry for entry in listed if entry["id"] == item["id"])
-        assert report["lat"] is None and report["lng"] is None
-        assert "contactPhone" not in report and "contact_phone" not in report
+        assert (report["lat"], report["lng"]) == ((37.00123, 126.00123) if report_type == "found" else (None, None))
+        assert report["photoUrl"] == item["photoUrls"][0]
+        assert not any(key in report for key in ("contact", "contactPhone", "contact_phone"))
+        detail = visitor.get(f'/api/items/public/{item["id"]}').get_json()["item"]
+        assert detail["description"] == form["description"]
+        assert detail["photoUrls"] == item["photoUrls"]
+        if report_type == "found":
+            assert detail["contact"]["phone"] == form["contact-phone"]
+        else:
+            assert "contact" not in detail
         with mysql.connector.connect(**repo._settings) as connection, connection.cursor(dictionary=True) as cursor:
             cursor.execute("SELECT report_type, user_id, occurred_time, lat, lng FROM found_items WHERE id = %s", (item["id"],))
             row = cursor.fetchone()
             assert row["report_type"] == report_type and row["user_id"] == user.id
-            assert row["occurred_time"] is None and row["lat"] is None and row["lng"] is None
-            cursor.execute("UPDATE found_items SET lat = %s, lng = %s WHERE id = %s AND user_id = %s",
-                           (37.00123, 126.00123, item["id"], user.id))
-            connection.commit()
+            assert row["occurred_time"] is None
+            if report_type == "lost":
+                cursor.execute("UPDATE found_items SET lat = %s, lng = %s WHERE id = %s AND user_id = %s",
+                               (37.00123, 126.00123, item["id"], user.id))
+                connection.commit()
         saved[report_type] = item["id"]
 
     listing = client.get("/api/items").get_json()["items"]
@@ -109,6 +120,53 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
     assert matches.status_code == 200, matches.get_json()
     assert saved["found"] in {item["id"] for item in matches.get_json()["items"]}
     assert saved["lost"] not in {item["id"] for item in matches.get_json()["items"]}
+
+    item_id = saved["found"]
+    assert visitor.get("/api/items?mine=1").status_code == 401
+    assert {entry["id"] for entry in client.get("/api/items?mine=1").get_json()["items"]} == set(saved.values())
+    assert visitor.get(f"/api/items/{item_id}/edit").status_code == 401
+    edit = client.get(f"/api/items/{item_id}/edit").get_json()["item"]
+    form = {name: value or "" for name, value in edit["fields"].items()}
+    form.update({"item-name": "수정한 DB 검증 지갑", "report-type": "found", "revision": edit["revision"],
+                 "retained-photo": edit["photoUrls"][0], "consent": "on"})
+    headers = {"X-Requested-With": "XMLHttpRequest"}
+    assert visitor.patch(f"/api/items/{item_id}", data=form, content_type="multipart/form-data", headers=headers).status_code == 401
+    response = client.patch(f"/api/items/{item_id}", data={**form, "photos": _photo()},
+                            content_type="multipart/form-data", headers=headers)
+    assert response.status_code == 200, response.get_json()
+    assert client.patch(f"/api/items/{item_id}", data=form, content_type="multipart/form-data", headers=headers).status_code == 409
+    detail = visitor.get(f"/api/items/public/{item_id}").get_json()["item"]
+    assert detail["title"] == "수정한 DB 검증 지갑"
+    assert detail["photoUrls"][:1] == edit["photoUrls"] and len(detail["photoUrls"]) == 2
+    assert all(visitor.get(url).mimetype == "image/png" for url in detail["photoUrls"])
+    inbox = f"/api/items/{item_id}/inquiries"
+    assert visitor.get(inbox).status_code == 401
+    sender = app.test_client()
+    credentials = {"loginId": user.login_id + "i", "password": "Dbtest123!"}
+    assert sender.post("/api/auth/signup", json=credentials).status_code == 201
+    assert sender.post("/api/auth/login", json=credentials).status_code == 200
+    assert sender.get(f"/api/items/{item_id}/edit").status_code == 404
+    assert sender.get("/api/items?mine=1").get_json()["items"] == []
+    assert sender.post(inbox, json={"message": "물품을 확인하고 싶어요."}, headers=headers).status_code == 201
+    assert sender.post(inbox, json={"message": "중복 문의"}, headers=headers).status_code == 409
+    inquiries = client.get(inbox).get_json()
+    assert inquiries["isOwner"] and inquiries["inquiries"][0]["message"] == "물품을 확인하고 싶어요."
+    reply = f'{inbox}/{inquiries["inquiries"][0]["id"]}/reply'
+    assert sender.post(reply, json={"message": "권한이 없는 답변"}, headers=headers).status_code == 404
+    assert client.post(reply, json={"message": "안내 데스크에서 확인하세요."}, headers=headers).status_code == 200
+    assert sender.get(inbox).get_json()["inquiries"][0]["reply"] == "안내 데스크에서 확인하세요."
+    assert visitor.post(f"/api/items/{item_id}/resolve", headers=headers).status_code == 401
+    assert client.post(f"/api/items/{item_id}/resolve", headers=headers).get_json()["status"] == "반환완료"
+    assert item_id not in {entry["id"] for entry in client.get("/api/items?active=1").get_json()["items"]}
+    assert visitor.delete(f"/api/items/{item_id}", headers=headers).status_code == 401
+    assert client.delete(f"/api/items/{item_id}", headers=headers).status_code == 200
+    assert visitor.get(f"/api/items/public/{item_id}").status_code == 404
+    assert client.get(edit["photoUrls"][0]).status_code == 404
+    leftover = Path(app.config["ITEM_UPLOAD_DIR"]) / Path(edit["photoUrls"][0]).name
+    assert not leftover.exists()
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_bytes(b"leftover file")
+    assert client.get(edit["photoUrls"][0]).status_code == 404
 
 
 def test_existing_sample_records_work_without_owner_or_contact(mysql_app):

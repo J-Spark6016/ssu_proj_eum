@@ -29,29 +29,53 @@
     return { ok: false, code: data.code || "UNKNOWN_ERROR", message: data.message || "요청을 처리하지 못했습니다." };
   }
 
-  async function register(formData) {
+  async function write(method, path, payload) {
     if (window.EumAuth && window.EumAuth.mode === "mock") return SERVER_REQUIRED;
     let response;
     try {
-      response = await fetch("/api/items", {
-        method: "POST",
-        headers: { "X-Requested-With": "XMLHttpRequest" },
-        body: formData,
+      const headers = { "X-Requested-With": "XMLHttpRequest" };
+      const json = payload && !(payload instanceof FormData);
+      if (json) headers['Content-Type'] = 'application/json';
+      response = await fetch(path, {
+        method,
+        headers,
+        body: json ? JSON.stringify(payload) : payload,
         credentials: "same-origin",
       });
     } catch {
       return { ...NETWORK_ERROR, message: "저장 응답을 확인하지 못했어요. 같은 화면에서 다시 등록해 주세요." };
     }
     const data = await response.json().catch(() => ({}));
-    if (response.ok && data.item) return { ok: true, ...data };
+    if (response.ok) return { ok: true, ...data };
     return { ok: false, code: data.code || "UNKNOWN_ERROR", field: data.field,
       message: data.message || "등록에 실패했습니다. 입력 내용을 확인하고 다시 시도해 주세요." };
   }
 
   const registration = (id) => get(`/api/items/${encodeURIComponent(id)}`);
+  const register = (formData) => write('POST', '/api/items', formData);
+  const editable = (id) => get(`/api/items/${encodeURIComponent(id)}/edit`);
+  const edit = (id, formData) => write('PATCH', `/api/items/${encodeURIComponent(id)}`, formData);
+  const resolve = (id) => write('POST', `/api/items/${encodeURIComponent(id)}/resolve`);
+  const remove = (id) => write('DELETE', `/api/items/${encodeURIComponent(id)}`);
+  const inquiryPath = (id) => `/api/items/${encodeURIComponent(id)}/inquiries`;
+  const inquiries = (id) => get(inquiryPath(id));
+  const inquire = (id, message) => write('POST', inquiryPath(id), { message });
+  const reply = (id, inquiryId, message) => write('POST', `${inquiryPath(id)}/${encodeURIComponent(inquiryId)}/reply`, { message });
+  const detail = (id) => get(`/api/items/public/${encodeURIComponent(id)}`);
+  const detailUrl = (id) => `../items/detail.html?id=${encodeURIComponent(id)}`;
   const nearby = (lat, lng, radius) => get("/api/items/nearby", { lat, lng, radius });
   const list = (filters) => get("/api/items", filters);
+  const publicFeed = (filters) => get("/api/items/public-feed", filters);
   const filters = () => get("/api/items/filters");
 
-  window.EumItems = { nearby, list, filters, register, registration };
+  function card(item) {
+    return {
+      id: item.id, type: item.type, name: item.title, category: item.category, status: item.status,
+      foundDate: item.foundAt.slice(0, 10).replaceAll('-', '.'), storagePlace: item.placeName,
+      foundPlace: [item.province, item.district].filter(Boolean).join(' '), photo: item.photoUrl,
+    };
+  }
+
+  window.EumItems = { nearby, list, publicFeed, filters, register, registration, detail, detailUrl, card, editable, edit, resolve, remove,
+    inquiries, inquire, reply };
 })();

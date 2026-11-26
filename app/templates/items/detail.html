@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <script src="../../static/js/theme.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E:UM · 물품 상세</title>
+  <link rel="stylesheet" href="../../static/css/tokens.css">
+  <link rel="stylesheet" href="../../static/css/base.css">
+  <link rel="stylesheet" href="../../static/css/components.css">
+  <link rel="stylesheet" href="../../static/css/pages/content.css">
+  <script src="../../static/js/api/auth.js" defer></script>
+  <script src="../../static/js/api/items.js" defer></script>
+  <script src="../../static/js/pages/item-detail.js" defer></script>
+  <link rel="stylesheet" href="../../static/css/theme.css">
+</head>
+<body>
+  <main class="container content-page" id="main-content">
+    <nav aria-label="물품 탐색"><a href="../home/index.html">홈</a> / <a href="list.html">분실·습득 목록</a></nav>
+    <p data-detail-message role="status">물품 정보를 불러오고 있어요.</p>
+    <article class="content-panel" data-detail-body hidden>
+      <p data-detail="category" class="muted"></p>
+      <h1 data-detail="title"></h1>
+      <div data-detail-photos class="detail-photos" hidden></div>
+      <dl class="detail-meta">
+        <div><dt>상태</dt><dd data-detail="status"></dd></div>
+        <div><dt data-detail="date-label">습득일</dt><dd data-detail="date"></dd></div>
+        <div><dt>지역</dt><dd data-detail="region"></dd></div>
+        <div><dt data-detail="place-label">보관 장소</dt><dd data-detail="place"></dd></div>
+        <div data-discovery hidden><dt>발견 장소</dt><dd data-detail="location"></dd></div>
+      </dl>
+      <section><h2>물건의 특징</h2><p class="detail-description" data-detail="description"></p></section>
+      <section data-detail-contact hidden><h2>작성자가 공개한 연락처</h2><p data-detail="contact"></p></section>
+      <section data-detail-inquiries hidden>
+        <h2>물품 문의</h2>
+        <p data-inquiry-status role="status"></p>
+        <a data-inquiry-login hidden>로그인하고 문의하기</a>
+        <div data-inquiry-list class="detail-inquiry-list"></div>
+        <template id="item-inquiry-form">
+          <form class="inquiry-form" method="post">
+            <label><span data-message-label></span><textarea name="message" rows="3" maxlength="500" required></textarea></label>
+            <button class="button" type="submit"></button>
+          </form>
+        </template>
+      </section>
+      <section data-detail-manage hidden>
+        <h2>등록 관리</h2>
+        <div class="detail-actions">
+          <a class="button" data-item-edit>수정하기</a>
+          <button class="button" type="button" data-item-resolve>완료로 바꾸기</button>
+          <button class="button" type="button" data-item-remove>삭제하기</button>
+          <a href="list.html?mine=1">내 등록 목록</a>
+        </div>
+        <p data-manage-status role="status"></p>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

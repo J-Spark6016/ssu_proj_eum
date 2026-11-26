@@ -16,7 +16,7 @@
   const count = document.querySelector('[data-search-count]');
   const template = document.querySelector('#search-card-template');
 
-  let currentKeyword = (new URLSearchParams(location.search).get('keyword') || '').trim();
+  let currentKeyword = (new URLSearchParams(location.search).get('keyword') || '').trim().slice(0, 100);
   let regions = {};
   let requestSeq = 0;
   let loading = false;
@@ -71,6 +71,7 @@
     field('placeLabel').textContent = lost ? '분실 장소' : '보관처';
     field('placeName').textContent = item.placeName;
     card.querySelector('.search-card').dataset.itemId = item.id;
+    card.querySelector('[data-item-detail]').href = EumItems.detailUrl(item.id);
     if (item.photoUrl) {
       const fallback = card.querySelector('.search-photo-fallback');
       const photo = document.createElement('img');

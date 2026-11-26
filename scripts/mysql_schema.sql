@@ -81,3 +81,16 @@ CREATE TABLE IF NOT EXISTS user_routes (
     INDEX idx_user_routes_user (user_id, id),
     CONSTRAINT fk_user_routes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS item_inquiries (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    item_id INT NOT NULL,
+    sender_id INT NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    reply VARCHAR(500) NULL,
+    created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    replied_at DATETIME NULL,
+    UNIQUE KEY uq_item_inquiry_sender (item_id, sender_id),
+    CONSTRAINT fk_item_inquiry_item FOREIGN KEY (item_id) REFERENCES found_items (id) ON DELETE CASCADE,
+    CONSTRAINT fk_item_inquiry_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

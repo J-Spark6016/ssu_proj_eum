@@ -157,18 +157,8 @@
   .register-bottom .button { min-width: 0; flex: 1 1 auto; }
   .register-complete > .container { padding-block: 40px; }
 }
-
-/* 지도에서 위치 직접 선택 */
-.register-map-picker { display: grid; gap: 12px; margin-top: 12px; }
-.register-map-picker[hidden] { display: none; }
-.register-map-canvas {
-  width: 100%;
-  height: 360px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--color-surface);
-}
-.register-map-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.register-map-bar .button { padding: 8px 16px; font-size: 14px; }
-@media (max-width: 640px) { .register-map-canvas { height: 280px; } }
+.item-location-dialog { width: min(680px, calc(100% - 32px)); max-height: calc(100% - 24px); padding: 24px; border: 1px solid var(--color-line); border-radius: 20px; color: var(--color-ink); background: var(--color-surface); }
+.item-location-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.item-location-dialog [data-location-map] { height: min(48vh, 420px); min-height: 200px; margin-block: 12px; border-radius: 12px; background: var(--color-soft); }
+.item-location-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.item-location-actions .button:disabled { opacity: .6; cursor: default; }
