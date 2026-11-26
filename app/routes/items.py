@@ -22,7 +22,7 @@
 import math
 from datetime import date
 
-from flask import Blueprint, Response, abort, current_app, jsonify, request, send_from_directory
+from flask import Blueprint, Response, abort, current_app, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from ..repositories.found_item_repository import ItemFilters
@@ -170,14 +170,11 @@ def item_photo(filename):
     if not PHOTO_NAME_PATTERN.fullmatch(filename):
         abort(404)
     stored = current_app.extensions["item_service"].photo(filename)
-    if stored:
-        content_type, data = stored
-        response = Response(data, mimetype=content_type)
-        response.headers["Cache-Control"] = "public, max-age=86400"
-    else:
-        if current_app.config["DB_HOST"] and not current_app.extensions["found_item_repository"].has_photo(request.path):
-            abort(404)
-        response = send_from_directory(current_app.config["ITEM_UPLOAD_DIR"], filename, max_age=0)
+    if stored is None:
+        abort(404)
+    content_type, data = stored
+    response = Response(data, mimetype=content_type)
+    response.headers["Cache-Control"] = "public, max-age=86400"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 

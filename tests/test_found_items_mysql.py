@@ -1,7 +1,6 @@
 """EUM_MYSQL_INTEGRATION=1로 실제 MySQL의 기존 습득물·등록·매칭 연결을 검증합니다."""
 import io
 import os
-from pathlib import Path
 from uuid import uuid4
 
 import mysql.connector
@@ -16,8 +15,8 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture
-def mysql_app(tmp_path):
-    app = create_app({"TESTING": True, "ITEM_UPLOAD_DIR": str(tmp_path / "photos")})
+def mysql_app():
+    app = create_app({"TESTING": True})
     repo = app.extensions["item_service"].repository
     assert repo is not None
     assert repo is app.extensions["found_item_repository"]
@@ -27,7 +26,14 @@ def mysql_app(tmp_path):
         yield app, repo, user
     finally:
         with mysql.connector.connect(**repo._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT DISTINCT p.image_url FROM item_photos p JOIN found_items f ON f.id = p.item_id "
+                "JOIN users u ON u.id = f.user_id WHERE u.login_id = %s",
+                (login_id,),
+            )
+            photos = [url for (url,) in cursor.fetchall()]
             cursor.execute("DELETE FROM found_items WHERE user_id IN (SELECT id FROM users WHERE login_id = %s)", (login_id,))
+            repo._remove_unused_assets(cursor, photos)
             cursor.execute("DELETE FROM users WHERE login_id IN (%s, %s)", (login_id, login_id + "i"))
             connection.commit()
 
@@ -101,7 +107,7 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
                 connection.commit()
         saved[report_type] = item["id"]
 
-    listing = client.get("/api/items").get_json()["items"]
+    listing = client.get("/api/items", query_string={"keyword": "DB 통합 검증"}).get_json()["items"]
     assert set(saved.values()) <= {item["id"] for item in listing}
     regions = client.get("/api/items/filters").get_json()["regions"]
     assert "동작구" in regions["서울특별시"]
@@ -157,16 +163,23 @@ def test_registration_and_matching_use_the_same_found_items(mysql_app):
     assert sender.get(inbox).get_json()["inquiries"][0]["reply"] == "안내 데스크에서 확인하세요."
     assert visitor.post(f"/api/items/{item_id}/resolve", headers=headers).status_code == 401
     assert client.post(f"/api/items/{item_id}/resolve", headers=headers).get_json()["status"] == "반환완료"
-    assert item_id not in {entry["id"] for entry in client.get("/api/items?active=1").get_json()["items"]}
+    active = client.get("/api/items", query_string={"active": "1", "keyword": "DB 통합 검증"}).get_json()["items"]
+    assert item_id not in {entry["id"] for entry in active}
+    shared_photo = edit["photoUrls"][0]
+    with mysql.connector.connect(**repo._settings) as connection, connection.cursor() as cursor:
+        cursor.execute("INSERT INTO item_photos (item_id, image_url, sort_order) VALUES (%s, %s, 2)",
+                       (saved["lost"], shared_photo))
+        connection.commit()
     assert visitor.delete(f"/api/items/{item_id}", headers=headers).status_code == 401
     assert client.delete(f"/api/items/{item_id}", headers=headers).status_code == 200
     assert visitor.get(f"/api/items/public/{item_id}").status_code == 404
-    assert client.get(edit["photoUrls"][0]).status_code == 404
-    leftover = Path(app.config["ITEM_UPLOAD_DIR"]) / Path(edit["photoUrls"][0]).name
-    assert not leftover.exists()
-    leftover.parent.mkdir(parents=True, exist_ok=True)
-    leftover.write_bytes(b"leftover file")
-    assert client.get(edit["photoUrls"][0]).status_code == 404
+    assert client.get(detail["photoUrls"][1]).status_code == 404
+    assert client.get(shared_photo).mimetype == "image/png"
+    assert client.delete(f'/api/items/{saved["lost"]}', headers=headers).status_code == 200
+    assert client.get(shared_photo).status_code == 404
+    with mysql.connector.connect(**repo._settings) as connection, connection.cursor() as cursor:
+        cursor.execute("SELECT COUNT(*) FROM item_photo_assets WHERE image_url IN (%s, %s)", tuple(detail["photoUrls"]))
+        assert cursor.fetchone()[0] == 0
 
 
 def test_existing_sample_records_work_without_owner_or_contact(mysql_app):

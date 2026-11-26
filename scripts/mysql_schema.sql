@@ -52,15 +52,19 @@ CREATE TABLE IF NOT EXISTS found_items (
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 사진 URL·순서와 사진 파일 자체(image_data)를 저장합니다. 기존 item_photos도 found_items에 연결합니다.
--- image_data가 NULL인 행은 예전 방식(서버의 instance/item-photos/ 폴더)에 저장된 사진입니다.
+-- 같은 사진을 참조하는 여러 물품이 이미지 바이트를 공유합니다.
+CREATE TABLE IF NOT EXISTS item_photo_assets (
+    image_url VARCHAR(64) NOT NULL PRIMARY KEY,
+    content_type VARCHAR(20) NOT NULL,
+    image_data MEDIUMBLOB NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 물품의 사진 URL과 표시 순서를 저장합니다.
 CREATE TABLE IF NOT EXISTS item_photos (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     item_id INT NOT NULL,
     image_url VARCHAR(1024) NOT NULL,
     sort_order TINYINT UNSIGNED NOT NULL,
-    content_type VARCHAR(20) NULL,
-    image_data MEDIUMBLOB NULL,
     created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
     UNIQUE KEY uq_item_photos_order (item_id, sort_order),
     INDEX idx_item_photos_url (image_url(64)),

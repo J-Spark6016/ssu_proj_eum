@@ -6,28 +6,18 @@ def _names(cursor):
 
 
 def item_photos_changes(cursor) -> list[str]:
-    """item_photos에 사진을 DB에 저장하는 칸(content_type, image_data)과 사진 주소 인덱스가 없으면 추가할 변경 목록."""
-    cursor.execute(
-        "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS "
-        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_photos'"
-    )
-    columns = _names(cursor)
-    changes = []
-    if "content_type" not in columns:
-        changes.append("ADD COLUMN content_type VARCHAR(20) NULL AFTER sort_order")
-    if "image_data" not in columns:
-        changes.append("ADD COLUMN image_data MEDIUMBLOB NULL AFTER content_type")
+    """기존 사진 테이블에 URL 조회 인덱스가 없으면 추가할 변경 목록."""
     cursor.execute(
         "SELECT DISTINCT INDEX_NAME AS name FROM information_schema.STATISTICS "
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_photos'"
     )
     if "idx_item_photos_url" not in _names(cursor):
-        changes.append("ADD INDEX idx_item_photos_url (image_url(64))")
-    return changes
+        return ["ADD INDEX idx_item_photos_url (image_url(64))"]
+    return []
 
 
 def upgrade_item_photos(cursor) -> bool:
-    """필요한 칸을 추가하고, 바뀐 것이 있으면 True."""
+    """기존 사진 테이블에 인덱스를 보완하고, 바뀐 것이 있으면 True."""
     changes = item_photos_changes(cursor)
     if changes:
         cursor.execute("ALTER TABLE item_photos " + ", ".join(changes))

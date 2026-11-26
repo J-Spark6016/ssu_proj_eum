@@ -2,16 +2,14 @@
 from __future__ import annotations
 
 import io
-import logging
 import re
 import warnings
 from datetime import date, datetime, time, timezone
-from pathlib import Path
 from uuid import UUID, uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from ..repositories.mysql_item_repository import ExistingInquiryError, ItemRepositoryError, StaleItemError
+from ..repositories.mysql_item_repository import ExistingInquiryError, StaleItemError
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 MAX_PHOTOS = 5
@@ -23,7 +21,6 @@ PROVINCES = {"서울특별시", "부산광역시", "대구광역시", "인천광
              "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도",
              "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"}
 PHOTO_NAME_PATTERN = re.compile(r"[0-9a-f]{32}\.(jpg|png)")
-logger = logging.getLogger(__name__)
 
 
 class ItemError(Exception):
@@ -146,9 +143,8 @@ def _photo_records(photos):
 
 
 class ItemService:
-    def __init__(self, repository, upload_dir: Path):
+    def __init__(self, repository):
         self.repository = repository
-        self.upload_dir = upload_dir
 
     def _require_repository(self):
         if self.repository is None:
@@ -193,10 +189,9 @@ class ItemService:
         if not re.fullmatch(r"[0-9a-f]{64}", revision):
             raise ItemError(400, "INVALID_REVISION", "수정 화면을 다시 열어 주세요.")
         try:
-            item = self._owned_result(self.repository.edit(user_id, item_id, data, retained, _photo_records(photos), revision))
+            self._owned_result(self.repository.edit(user_id, item_id, data, retained, _photo_records(photos), revision))
         except StaleItemError:
             raise ItemError(409, "STALE_ITEM", "게시글이 변경됐어요. 수정 화면을 다시 열어 주세요.") from None
-        self._delete_photos(item["removedPhotos"])
 
     def resolve(self, user_id, item_id):
         self._require_repository()
@@ -204,7 +199,7 @@ class ItemService:
 
     def remove(self, user_id, item_id):
         self._require_repository()
-        self._delete_photos(self._owned_result(self.repository.remove(user_id, item_id)))
+        self._owned_result(self.repository.remove(user_id, item_id))
 
     def inquiries(self, user_id, item_id):
         self._require_repository()
@@ -228,13 +223,3 @@ class ItemService:
         if result is None:
             raise ItemError(404, "ITEM_NOT_FOUND", "등록 정보를 찾을 수 없어요.")
         return result
-
-    def _delete_photos(self, urls):
-        for url in urls:
-            prefix, _, name = url.rpartition("/")
-            if prefix == "/api/items/photos" and PHOTO_NAME_PATTERN.fullmatch(name):
-                try:
-                    if not self.repository.has_photo(url):
-                        (self.upload_dir / name).unlink(missing_ok=True)
-                except (OSError, ItemRepositoryError):
-                    logger.warning("등록에서 제거한 사진 파일을 삭제하지 못했습니다.")

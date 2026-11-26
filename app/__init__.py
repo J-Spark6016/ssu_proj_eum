@@ -49,7 +49,6 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
         # 테스트가 명시적으로 요청할 때만 이동 경로 매칭용 샘플을 사용합니다.
         SEED_SAMPLE_ITEMS=False,
         MAX_CONTENT_LENGTH=52 * 1024 * 1024,  # 사진 5장(각 10MB)과 폼 데이터
-        ITEM_UPLOAD_DIR=os.environ.get("ITEM_UPLOAD_DIR") or str(APP_DIR.parent / "instance" / "item-photos"),
         DB_HOST=os.environ.get("DB_HOST", ""),
         DB_PORT=os.environ.get("DB_PORT", "3306"),
         DB_CONNECT_TIMEOUT=os.environ.get("DB_CONNECT_TIMEOUT", "25"),
@@ -65,7 +64,6 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
     )
     if config:
         app.config.update(config)
-    app.config["ITEM_UPLOAD_DIR"] = str(Path(app.config["ITEM_UPLOAD_DIR"]).expanduser().resolve())
 
     db_fields = ("DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD")
     if any(app.config[field] for field in db_fields):
@@ -109,7 +107,7 @@ def configure_app(app: Flask, config: dict | None = None) -> Flask:
 
     from .services.item_service import ItemService
 
-    app.extensions["item_service"] = ItemService(item_repository, Path(app.config["ITEM_UPLOAD_DIR"]))
+    app.extensions["item_service"] = ItemService(item_repository)
     app.extensions["public_item_service"] = PublicItemService(app.config["SEOUL_OPEN_DATA_KEY"])
 
     from .routes.auth import bp as auth_bp

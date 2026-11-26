@@ -119,7 +119,7 @@ def test_retry_returns_original_registration(registration_app, registered_client
 @pytest.mark.parametrize("field,value", [("consent", ""), ("category", "invalid"),
     ("lost-date", "2026-02-30"), ("lost-time", "25:00"), ("item-name", "a" * 101),
     ("contact-phone", "bad"), ("contact-email", "bad"), ("province", "invalid")])
-def test_invalid_registration_keeps_db_and_files_empty(registration_app, registered_client, field, value):
+def test_invalid_registration_keeps_db_and_files_empty(registration_app, registered_client, field, value, tmp_path):
     data = registration_data()
     data[field] = value
     data["photos"] = photo()
@@ -127,7 +127,7 @@ def test_invalid_registration_keeps_db_and_files_empty(registration_app, registe
     assert response.status_code == 400
     assert response.get_json()["field"] == field
     assert not registration_app.extensions["item_service"].repository.rows
-    assert not registration_app.extensions["item_service"].upload_dir.exists()  # 폴더에는 쓰지 않음
+    assert not (tmp_path / "photos").exists()
 
 
 @pytest.mark.parametrize("photos", [lambda: [(io.BytesIO(b"not a photo"), "fake.png")],
@@ -142,23 +142,23 @@ def test_rejects_invalid_photos(registration_app, registered_client, photos):
 
 
 @pytest.mark.parametrize("failure", [ItemRepositoryError(), ItemRepositoryError(outcome_unknown=True)])
-def test_db_failure_writes_no_photo_files(registration_app, registered_client, failure):
+def test_db_failure_does_not_store_photos(registration_app, registered_client, failure):
     service = registration_app.extensions["item_service"]
     service.repository.failure = failure
     data = registration_data()
     data["photos"] = photo()
     assert submit(registered_client, data).status_code == 503
-    assert not service.upload_dir.exists()
+    assert not service.repository.rows
 
 
-def test_photos_are_stored_in_db_not_in_upload_folder(registration_app, registered_client):
+def test_photos_are_stored_in_db_not_in_upload_folder(registration_app, registered_client, tmp_path):
     data = registration_data()
     data["photos"] = [photo(), photo()]
     item = submit(registered_client, data).get_json()["item"]
     stored = registration_app.extensions["item_service"].repository.rows[item["id"]]["photos"]
     assert [p["url"] for p in stored] == item["photoUrls"]
     assert all(p["content_type"] == "image/png" and p["data"].startswith(b"\x89PNG") for p in stored)
-    assert not registration_app.extensions["item_service"].upload_dir.exists()
+    assert not (tmp_path / "photos").exists()
 
 
 def test_large_photo_is_resized_and_metadata_removed(registration_app, registered_client):
@@ -177,13 +177,13 @@ def test_large_photo_is_resized_and_metadata_removed(registration_app, registere
         assert not saved.getexif()
 
 
-def test_legacy_photo_in_upload_folder_is_still_served(registration_app, registered_client):
-    folder = registration_app.extensions["item_service"].upload_dir
+def test_photo_url_requires_database_data(registration_app, registered_client, tmp_path):
+    folder = tmp_path / "photos"
     folder.mkdir(parents=True)
     content, _ = photo()
     (folder / ("a" * 32 + ".png")).write_bytes(content.getvalue())
     response = registered_client.get("/api/items/photos/" + "a" * 32 + ".png")
-    assert response.status_code == 200 and response.mimetype == "image/png"
+    assert response.status_code == 404
     assert registered_client.get("/api/items/photos/" + "b" * 32 + ".png").status_code == 404
 
 

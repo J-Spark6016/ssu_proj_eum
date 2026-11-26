@@ -54,7 +54,7 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 | 분실물 등록 | [등록](http://127.0.0.1:5001/app/templates/items/register-lost.html) | [등록](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost.html) |
 | 분실물 등록 완료 | [완료](http://127.0.0.1:5001/app/templates/items/register-lost-complete.html) | [완료](https://ssu-proj-eum.enzonic.dev/app/templates/items/register-lost-complete.html) |
 
-로그인 후 등록하면 `POST /api/items`가 `found_items`와 `item_photos`에 함께 저장합니다.
+로그인 후 등록하면 `POST /api/items`가 `found_items`, `item_photos`, `item_photo_assets`에 함께 저장합니다.
 기존 습득물과 분실·습득 신고를 같은 테이블에 저장하고 `report_type`으로 구분합니다.
 기존 습득물의 번호·좌표·보관 장소·습득 일시는 유지하며, 기존 행의 `user_id`는 NULL입니다.
 새 신고는 로그인한 회원의 `user_id`를 저장합니다. 목록에서는 분실·습득 신고를 모두 검색할 수 있습니다.
@@ -66,12 +66,13 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
   검색 화면(`items/search.html`, `static/js/pages/search.js`)과 홈의 검색창·자주 찾는 물건이 이 API를 씁니다.
 완료 화면의 `?id=`로 `GET /api/items/<id>`를 호출해 작성자의 등록 번호·물품명·사진을 확인합니다.
 사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 사진은 긴 변 2048px로 줄이고 메타데이터(EXIF·GPS)를 지운 뒤
-`item_photos.image_data`(MEDIUMBLOB)에 신고와 같은 트랜잭션으로 저장합니다. 그래서 서버를 옮기거나 여러 대로 늘려도 사진이 함께 따라갑니다.
-사진 주소(`/api/items/photos/<32자리>.jpg`)는 `image_url`에 저장되고, 이 주소로 요청하면 DB에서 꺼내 보여 줍니다.
-예전에 로컬 `instance/item-photos/`에 저장된 사진(`image_data`가 NULL인 행)은 그 폴더에서 계속 읽어 보여 줍니다.
-**기존 DB는 한 번 업그레이드가 필요합니다** (안 하면 사진 없는 등록·조회는 되지만 사진을 붙인 등록이 실패합니다).
-- 로컬 MySQL(`setup_local_mysql`)을 쓰는 경우: `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql`을 한 번 다시 실행하면 칸이 추가됩니다. (데이터는 그대로입니다)
-- 공용 DB 등 직접 연결한 경우: `python -m scripts.init_items_db` 또는 SQL editor에서 `scripts/migrate_003_item_photos_blob.sql` 실행.
+`item_photo_assets.image_data`(MEDIUMBLOB)에 신고와 같은 트랜잭션으로 저장합니다.
+물품별 사진 주소와 순서는 `item_photos`에 두며, 여러 물품이 같은 사진 주소를 쓰면 이미지 원본 한 장을 함께 조회합니다.
+기존 DB를 이 버전으로 바꿀 때는 Flask를 시작하기 전에 사진을 이관합니다.
+- 로컬 MySQL에서는 `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql`을 다시 실행하면 사진 테이블을 만들고 기존 사진을 이관합니다.
+- 기존 MySQL을 직접 연결한 경우에는 관리 계정으로 `scripts/mysql_schema.sql`을 적용한 뒤, 앱의 DB 설정으로 `python -m scripts.migrate_item_photos`를 실행합니다. 예전 파일이 다른 폴더에 있다면 `--upload-dir`에 경로를 지정합니다.
+
+이관은 예전 DB에 저장된 이미지 바이트와 파일을 읽어 새 사진 테이블에 복사합니다. 같은 주소의 사진은 한 번만 이관되며, 읽을 수 없는 사진이 있으면 파일 경로를 확인한 뒤 명령을 다시 실행할 수 있습니다.
 같은 요청을 재시도하면 중복 등록되지 않도록 `submission_key`를 사용합니다.
 공개 상세 화면에서 사진과 물품 정보를 볼 수 있습니다. 작성자는 **내 등록 목록**에서 게시글을 열어 수정하거나
 반환·찾기 완료로 바꾸고 삭제할 수 있습니다. 물품 문의와 답변은 작성자와 해당 문의를 보낸 계정으로 조회합니다.
@@ -154,7 +155,7 @@ home-journey.js (화면) → static/js/api/routes.js (API 호출) → routes/jou
 ### Windows 프로젝트 전용 DB
 
 위의 [Windows 실행 방법](#windows에서-처음-실행하기)은 MySQL 8.4를 다운로드해 `127.0.0.1:3306`에서 실행하고, [초기 스키마](scripts/mysql_schema.sql)로
-`eum_dev`에 `users`, `found_items`, `item_photos`, `item_inquiries`, `user_routes`를 만듭니다.
+`eum_dev`에 `users`, `found_items`, `item_photos`, `item_photo_assets`, `item_inquiries`, `user_routes`를 만듭니다.
 PC마다 별도의 DB 계정, 인증서, 데이터가 `instance/mysql-local/`에 저장됩니다.
 기존 `.env`의 첫 설정은 `instance/mysql-local/previous.env`에 보관하며, 현재 `.env`는 로컬 DB 연결로 설정합니다.
 `--start`는 현재 `.env`에 선택한 연결을 유지합니다.

@@ -84,42 +84,38 @@ class MySQLItemRepository(FoundItemRepository):
         cursor.execute("SELECT image_url FROM item_photos WHERE item_id = %s ORDER BY sort_order", (item_id,))
         return [row["image_url"] for row in cursor.fetchall()]
 
-    def has_photo(self, url: str) -> bool:
-        return bool(self._query("SELECT id FROM item_photos WHERE image_url = %s LIMIT 1", (url,)))
-
     def find_photo(self, url):
-        try:
-            rows = self._query(
-                "SELECT content_type, image_data FROM item_photos WHERE image_url = %s AND image_data IS NOT NULL LIMIT 1",
-                (url,),
-            )
-        except ItemRepositoryError as error:
-            if error.errno == 1054:
-                return None
-            raise
+        rows = self._query(
+            "SELECT a.content_type, a.image_data FROM item_photo_assets AS a WHERE a.image_url = %s "
+            "AND EXISTS (SELECT 1 FROM item_photos AS p WHERE p.image_url = a.image_url)",
+            (url,),
+        )
         return (rows[0]["content_type"], bytes(rows[0]["image_data"])) if rows else None
 
     @staticmethod
-    def _insert_photos(cursor, item_id, photos):
-        for order, photo in enumerate(photos, 1):
-            url, mime, data = photo
-            if data is None:
-                cursor.execute("INSERT INTO item_photos (item_id, image_url, sort_order) VALUES (%s, %s, %s)",
-                               (item_id, url, order))
-            else:
-                cursor.execute("INSERT INTO item_photos (item_id, image_url, sort_order, content_type, image_data) "
-                               "VALUES (%s, %s, %s, %s, %s)", (item_id, url, order, mime, data))
+    def _store_photo_assets(cursor, photos):
+        for photo in photos:
+            cursor.execute(
+                "INSERT INTO item_photo_assets (image_url, content_type, image_data) VALUES (%s, %s, %s)",
+                (photo["url"], photo["content_type"], photo["data"]),
+            )
 
     @staticmethod
-    def _photo_data(cursor, item_id):
-        try:
-            cursor.execute("SELECT image_url, content_type, image_data FROM item_photos WHERE item_id = %s", (item_id,))
-        except mysql.connector.Error as error:
-            if error.errno != 1054:
-                raise
-            cursor.execute("SELECT image_url FROM item_photos WHERE item_id = %s", (item_id,))
-        return {row["image_url"]: (row["image_url"], row.get("content_type"), row.get("image_data"))
-                for row in cursor.fetchall()}
+    def _insert_photos(cursor, item_id, urls):
+        if urls:
+            cursor.executemany(
+                "INSERT INTO item_photos (item_id, image_url, sort_order) VALUES (%s, %s, %s)",
+                [(item_id, url, order) for order, url in enumerate(urls, 1)],
+            )
+
+    @staticmethod
+    def _remove_unused_assets(cursor, urls):
+        for url in sorted(set(urls)):
+            cursor.execute(
+                "DELETE a FROM item_photo_assets AS a LEFT JOIN item_photos AS p ON p.image_url = a.image_url "
+                "WHERE a.image_url = %s AND p.id IS NULL",
+                (url,),
+            )
 
     def _find(self, user_id, column, value):
         # column은 아래 두 메서드의 고정 값만 사용합니다.
@@ -235,11 +231,13 @@ class MySQLItemRepository(FoundItemRepository):
                         raise ItemRepositoryError() from error
                     return existing
                 item_id = cursor.lastrowid
-                self._insert_photos(cursor, item_id, ((p["url"], p["content_type"], p["data"]) for p in photos))
+                photo_urls = [photo["url"] for photo in photos]
+                self._store_photo_assets(cursor, photos)
+                self._insert_photos(cursor, item_id, photo_urls)
                 commit_started = True
                 connection.commit()
                 return {"id": item_id, "title": data["title"], "reportType": data["report_type"],
-                        "occurredDate": data["occurred_date"].isoformat(), "photoUrls": [p["url"] for p in photos]}
+                        "occurredDate": data["occurred_date"].isoformat(), "photoUrls": photo_urls}
         except ItemRepositoryError as error:
             raise ItemRepositoryError(outcome_unknown=commit_started, timed_out=error.timed_out, errno=error.errno) from error
 
@@ -287,14 +285,13 @@ class MySQLItemRepository(FoundItemRepository):
                                (*(values[field] for field in _EDIT_FIELDS), item_id, user_id))
                 photo_urls = [*retained, *(photo["url"] for photo in new_photos)]
                 if old_photos != photo_urls:
-                    old_data = self._photo_data(cursor, item_id) if retained else {}
-                    photo_records = [*(old_data[url] for url in retained),
-                                     *((p["url"], p["content_type"], p["data"]) for p in new_photos)]
+                    self._store_photo_assets(cursor, new_photos)
                     cursor.execute("DELETE FROM item_photos WHERE item_id = %s", (item_id,))
-                    self._insert_photos(cursor, item_id, photo_records)
+                    self._insert_photos(cursor, item_id, photo_urls)
+                    self._remove_unused_assets(cursor, set(old_photos) - set(retained))
                 commit_started = True
                 connection.commit()
-                return {"photoUrls": photo_urls, "removedPhotos": list(set(old_photos) - set(retained))}
+                return {"photoUrls": photo_urls}
         except ItemRepositoryError as error:
             raise ItemRepositoryError(outcome_unknown=commit_started, timed_out=error.timed_out, errno=error.errno) from error
 
@@ -314,6 +311,7 @@ class MySQLItemRepository(FoundItemRepository):
                 return None
             photos = self._photo_urls(cursor, item_id)
             cursor.execute("DELETE FROM found_items WHERE id = %s AND user_id = %s", (item_id, user_id))
+            self._remove_unused_assets(cursor, photos)
             connection.commit()
             return photos
 
