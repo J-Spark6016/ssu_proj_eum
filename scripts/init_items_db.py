@@ -6,6 +6,7 @@ import re
 import mysql.connector
 
 from app import create_app
+from scripts.schema_upgrades import item_photos_changes
 
 
 def initialize_items(settings, *, drop_empty_items=False):
@@ -93,23 +94,8 @@ def _initialize(cursor, statements, definitions, drop_empty_items):
         cursor.execute("SELECT COUNT(*) AS n FROM item_photos")
         if cursor.fetchone()["n"]:
             raise ValueError("item_photos에 기존 사진이 있어 연결을 바꾸지 않았습니다. 사진 이관을 먼저 확인해 주세요.")
-    photo_changes = []
     # 사진을 DB에 저장하는 칸(content_type, image_data)과 사진 주소 조회용 인덱스
-    cursor.execute(
-        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
-        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_photos'"
-    )
-    photo_columns = {row["COLUMN_NAME"] for row in cursor.fetchall()}
-    if "content_type" not in photo_columns:
-        photo_changes.append("ADD COLUMN content_type VARCHAR(20) NULL AFTER sort_order")
-    if "image_data" not in photo_columns:
-        photo_changes.append("ADD COLUMN image_data MEDIUMBLOB NULL AFTER content_type")
-    cursor.execute(
-        "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS "
-        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_photos'"
-    )
-    if "idx_item_photos_url" not in {row["INDEX_NAME"] for row in cursor.fetchall()}:
-        photo_changes.append("ADD INDEX idx_item_photos_url (image_url(64))")
+    photo_changes = item_photos_changes(cursor)
     for row in legacy_keys:
         name = row["CONSTRAINT_NAME"].replace("`", "``")
         photo_changes.append(f"DROP FOREIGN KEY `{name}`")

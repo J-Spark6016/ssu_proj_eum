@@ -16,6 +16,8 @@ from pathlib import Path
 
 import mysql.connector
 
+from scripts.schema_upgrades import upgrade_item_photos
+
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "instance" / "mysql-local"
 VERSION = "8.4.13"
@@ -199,6 +201,9 @@ def setup(start_only: bool) -> None:
             cursor.execute((ROOT / "scripts" / "mysql_schema.sql").read_text(encoding="utf-8"))
             for _ in cursor.fetchsets():
                 pass
+            # 이미 만들어 둔 로컬 DB는 CREATE TABLE IF NOT EXISTS로 바뀌지 않으므로 새 칸을 따로 추가합니다.
+            if upgrade_item_photos(cursor):
+                print("item_photos에 사진 저장 칸을 추가했습니다.")
             cursor.execute("CREATE USER IF NOT EXISTS 'eum_app'@'localhost' IDENTIFIED BY %s REQUIRE SSL", (credentials["app"],))
             cursor.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON eum_dev.* TO 'eum_app'@'localhost'")
 

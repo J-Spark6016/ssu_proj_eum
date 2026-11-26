@@ -69,7 +69,9 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 `item_photos.image_data`(MEDIUMBLOB)에 신고와 같은 트랜잭션으로 저장합니다. 그래서 서버를 옮기거나 여러 대로 늘려도 사진이 함께 따라갑니다.
 사진 주소(`/api/items/photos/<32자리>.jpg`)는 `image_url`에 저장되고, 이 주소로 요청하면 DB에서 꺼내 보여 줍니다.
 예전에 로컬 `instance/item-photos/`에 저장된 사진(`image_data`가 NULL인 행)은 그 폴더에서 계속 읽어 보여 줍니다.
-**기존 DB는 한 번 업그레이드가 필요합니다**: `python -m scripts.init_items_db` 또는 `scripts/migrate_003_item_photos_blob.sql` 실행.
+**기존 DB는 한 번 업그레이드가 필요합니다** (안 하면 사진 없는 등록·조회는 되지만 사진을 붙인 등록이 실패합니다).
+- 로컬 MySQL(`setup_local_mysql`)을 쓰는 경우: `.\.venv\Scripts\python.exe -m scripts.setup_local_mysql`을 한 번 다시 실행하면 칸이 추가됩니다. (데이터는 그대로입니다)
+- 공용 DB 등 직접 연결한 경우: `python -m scripts.init_items_db` 또는 SQL editor에서 `scripts/migrate_003_item_photos_blob.sql` 실행.
 같은 요청을 재시도하면 중복 등록되지 않도록 `submission_key`를 사용합니다.
 
 이전 `items` 구조의 DB를 이관할 때만 `.venv\Scripts\python.exe -m scripts.init_items_db --drop-empty-items`로

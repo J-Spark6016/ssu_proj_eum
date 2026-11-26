@@ -120,10 +120,15 @@ class MySQLItemRepository(FoundItemRepository):
 
     def find_photo(self, image_url):
         """DB에 저장된 사진 → (content_type, bytes). 예전 방식(폴더 저장) 사진이거나 없으면 None."""
-        rows = self._query(
-            "SELECT content_type, image_data FROM item_photos WHERE image_url = %s AND image_data IS NOT NULL LIMIT 1",
-            (image_url,),
-        )
+        try:
+            rows = self._query(
+                "SELECT content_type, image_data FROM item_photos WHERE image_url = %s AND image_data IS NOT NULL LIMIT 1",
+                (image_url,),
+            )
+        except ItemRepositoryError as error:
+            if error.errno == 1054:  # 아직 업그레이드 전 DB(image_data 칸 없음) → 폴더에 저장된 사진을 찾게 합니다.
+                return None
+            raise
         return (rows[0]["content_type"], bytes(rows[0]["image_data"])) if rows else None
 
     def create(self, user_id, data, photos):
