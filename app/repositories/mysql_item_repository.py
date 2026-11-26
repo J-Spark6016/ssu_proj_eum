@@ -9,7 +9,9 @@ from .found_item_repository import FoundItem, FoundItemRepository, ItemFilters, 
 
 
 _SELECT = (
-    "SELECT id, title, category, status, place_name, lat, lng, found_at, province, district, report_type "
+    "SELECT id, title, category, status, place_name, lat, lng, found_at, province, district, report_type, "
+    # 대표 사진: sort_order가 가장 작은 사진 (uq_item_photos_order 인덱스로 바로 찾습니다)
+    "(SELECT p.image_url FROM item_photos p WHERE p.item_id = found_items.id ORDER BY p.sort_order LIMIT 1) AS photo_url "
     "FROM found_items"
 )
 
@@ -22,13 +24,17 @@ def _to_item(row: dict) -> FoundItem:
         lng=float(row["lng"]) if row["lng"] is not None else None,
         found_at=row["found_at"].replace(tzinfo=KST),
         province=row["province"], district=row["district"], report_type=row["report_type"],
+        photo_url=row.get("photo_url"),
     )
 
 
 class ItemRepositoryError(Exception):
-    def __init__(self, *, outcome_unknown=False, timed_out=False):
+    def __init__(self, *, outcome_unknown=False, timed_out=False, errno=None, detail=""):
+        super().__init__(detail)
         self.outcome_unknown = outcome_unknown
         self.timed_out = timed_out
+        self.errno = errno    # MySQL 오류 번호 (예: 1054 없는 칸, 1153 max_allowed_packet 초과)
+        self.detail = detail  # 서버 로그용 원인. 화면에는 보여 주지 않습니다.
 
 
 class MySQLItemRepository(FoundItemRepository):
@@ -41,9 +47,9 @@ class MySQLItemRepository(FoundItemRepository):
             with mysql.connector.connect(**self._settings) as connection:
                 yield connection
         except (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError) as error:
-            raise ItemRepositoryError(timed_out=True) from error
+            raise ItemRepositoryError(timed_out=True, errno=error.errno, detail=str(error)) from error
         except mysql.connector.Error as error:
-            raise ItemRepositoryError() from error
+            raise ItemRepositoryError(errno=error.errno, detail=str(error)) from error
 
     def _query(self, sql: str, params: tuple = ()) -> list[dict]:
         with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
@@ -92,6 +98,9 @@ class MySQLItemRepository(FoundItemRepository):
             pattern = "%" + word.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
             where.append("(title LIKE %s ESCAPE '!' OR category LIKE %s ESCAPE '!' OR place_name LIKE %s ESCAPE '!')")
             params += [pattern, pattern, pattern]
+        if filters.bbox is not None:
+            where.append("lat BETWEEN %s AND %s AND lng BETWEEN %s AND %s")
+            params += list(filters.bbox)
         if filters.start is not None:
             where.append("found_at >= %s")
             params.append(datetime.combine(filters.start, time.min))
@@ -109,7 +118,17 @@ class MySQLItemRepository(FoundItemRepository):
         )
         return [(row["province"], row["district"]) for row in rows]
 
-    def create(self, user_id, data, photo_urls):
+    def find_photo(self, image_url):
+        """DB에 저장된 사진 → (content_type, bytes). 예전 방식(폴더 저장) 사진이거나 없으면 None."""
+        rows = self._query(
+            "SELECT content_type, image_data FROM item_photos WHERE image_url = %s AND image_data IS NOT NULL LIMIT 1",
+            (image_url,),
+        )
+        return (rows[0]["content_type"], bytes(rows[0]["image_data"])) if rows else None
+
+    def create(self, user_id, data, photos):
+        """photos: [{"url", "content_type", "data"}] — 신고와 사진을 한 트랜잭션으로 저장합니다."""
+        photo_urls = [photo["url"] for photo in photos]
         columns = (
             "submission_key", "report_type", "title", "category", "description", "found_at",
             "occurred_time", "province", "district", "location_detail", "lat", "lng",
@@ -143,14 +162,16 @@ class MySQLItemRepository(FoundItemRepository):
                         raise ItemRepositoryError() from error
                     return existing
                 item_id = cursor.lastrowid
-                for order, url in enumerate(photo_urls, 1):
+                for order, photo in enumerate(photos, 1):
                     cursor.execute(
-                        "INSERT INTO item_photos (item_id, image_url, sort_order) VALUES (%s, %s, %s)",
-                        (item_id, url, order),
+                        "INSERT INTO item_photos (item_id, image_url, sort_order, content_type, image_data) "
+                        "VALUES (%s, %s, %s, %s, %s)",
+                        (item_id, photo["url"], order, photo["content_type"], photo["data"]),
                     )
                 commit_started = True
                 connection.commit()
                 return {"id": item_id, "title": data["title"], "reportType": data["report_type"],
                         "occurredDate": data["occurred_date"].isoformat(), "photoUrls": photo_urls}
         except ItemRepositoryError as error:
-            raise ItemRepositoryError(outcome_unknown=commit_started, timed_out=error.timed_out) from error
+            raise ItemRepositoryError(outcome_unknown=commit_started, timed_out=error.timed_out,
+                                      errno=error.errno, detail=error.detail) from error

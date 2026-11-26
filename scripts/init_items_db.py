@@ -94,6 +94,22 @@ def _initialize(cursor, statements, definitions, drop_empty_items):
         if cursor.fetchone()["n"]:
             raise ValueError("item_photos에 기존 사진이 있어 연결을 바꾸지 않았습니다. 사진 이관을 먼저 확인해 주세요.")
     photo_changes = []
+    # 사진을 DB에 저장하는 칸(content_type, image_data)과 사진 주소 조회용 인덱스
+    cursor.execute(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_photos'"
+    )
+    photo_columns = {row["COLUMN_NAME"] for row in cursor.fetchall()}
+    if "content_type" not in photo_columns:
+        photo_changes.append("ADD COLUMN content_type VARCHAR(20) NULL AFTER sort_order")
+    if "image_data" not in photo_columns:
+        photo_changes.append("ADD COLUMN image_data MEDIUMBLOB NULL AFTER content_type")
+    cursor.execute(
+        "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_photos'"
+    )
+    if "idx_item_photos_url" not in {row["INDEX_NAME"] for row in cursor.fetchall()}:
+        photo_changes.append("ADD INDEX idx_item_photos_url (image_url(64))")
     for row in legacy_keys:
         name = row["CONSTRAINT_NAME"].replace("`", "``")
         photo_changes.append(f"DROP FOREIGN KEY `{name}`")
@@ -125,7 +141,7 @@ def main():
         if isinstance(error, ValueError):
             raise SystemExit(str(error)) from None
         raise SystemExit(f"DB 스키마 준비 실패 ({type(error).__name__}, {error.errno}). 연결 상태를 확인해 주세요.") from None
-    print("found_items 통합과 item_photos 연결 준비 완료")
+    print("found_items 통합과 item_photos 연결(사진 DB 저장 칸 포함) 준비 완료")
 
 
 if __name__ == "__main__":

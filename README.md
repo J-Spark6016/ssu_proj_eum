@@ -65,8 +65,11 @@ Live Server에서 `app/templates/home/index.html`을 열어도 됩니다. 이 �
 - **검색어**: `GET /api/items?keyword=검정 지갑`처럼 보내면 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소에 들어 있는 물건만 돌려줍니다.
   검색 화면(`items/search.html`, `static/js/pages/search.js`)과 홈의 검색창·자주 찾는 물건이 이 API를 씁니다.
 완료 화면의 `?id=`로 `GET /api/items/<id>`를 호출해 작성자의 등록 번호·물품명·사진을 확인합니다.
-사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 파일은 로컬 `instance/item-photos/`에,
-DB에는 `/api/items/photos/...` 경로를 저장합니다. 다른 서버에서는 해당 파일 저장소도 공유해야 합니다.
+사진은 최대 5장, 한 장당 10MB의 JPG/PNG를 지원합니다. 사진은 긴 변 2048px로 줄이고 메타데이터(EXIF·GPS)를 지운 뒤
+`item_photos.image_data`(MEDIUMBLOB)에 신고와 같은 트랜잭션으로 저장합니다. 그래서 서버를 옮기거나 여러 대로 늘려도 사진이 함께 따라갑니다.
+사진 주소(`/api/items/photos/<32자리>.jpg`)는 `image_url`에 저장되고, 이 주소로 요청하면 DB에서 꺼내 보여 줍니다.
+예전에 로컬 `instance/item-photos/`에 저장된 사진(`image_data`가 NULL인 행)은 그 폴더에서 계속 읽어 보여 줍니다.
+**기존 DB는 한 번 업그레이드가 필요합니다**: `python -m scripts.init_items_db` 또는 `scripts/migrate_003_item_photos_blob.sql` 실행.
 같은 요청을 재시도하면 중복 등록되지 않도록 `submission_key`를 사용합니다.
 
 이전 `items` 구조의 DB를 이관할 때만 `.venv\Scripts\python.exe -m scripts.init_items_db --drop-empty-items`로

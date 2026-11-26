@@ -123,3 +123,22 @@ def test_existing_sample_records_work_without_owner_or_contact(mysql_app):
         assert item.lat == float(old["lat"]) and item.lng == float(old["lng"])
         assert item.found_at.replace(tzinfo=None) == old["found_at"]
         assert item.found_at.utcoffset().total_seconds() == 9 * 3600
+
+
+def test_list_shows_cover_photo_of_registered_item(mysql_app):
+    app, repo, user = mysql_app
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = user.id
+    form = {
+        "submission-key": str(uuid4()), "report-type": "found", "item-name": "대표 사진 목록 검증",
+        "category": "지갑", "description": "자동 검증용 데이터", "found-date": "2026-11-19",
+        "province": "서울특별시", "district": "동작구", "contact-name": "검증 계정",
+        "contact-phone": "010-0000-0000", "consent": "on", "custody": "institution",
+        "storage-place": "테스트 보관 장소", "photos": [_photo(), _photo()],
+    }
+    created = client.post("/api/items", data=form, content_type="multipart/form-data",
+                          headers={"X-Requested-With": "XMLHttpRequest"}).get_json()["item"]
+    listed = client.get("/api/items", query_string={"keyword": "대표 사진 목록 검증"}).get_json()["items"]
+    assert [item["photoUrl"] for item in listed] == [created["photoUrls"][0]]  # 첫 번째 사진이 대표 사진
+    assert client.get(listed[0]["photoUrl"]).mimetype == "image/png"

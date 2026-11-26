@@ -162,9 +162,16 @@
         <label for="lost-place">상세 장소</label>
         <div class="lost-register-place">
           <input maxlength="255" id="lost-place" name="lost-place" maxlength="255" type="text" placeholder="상세 장소를 입력해주세요" aria-describedby="lost-place-help lost-place-error">
-          <a class="button register-secondary" href="../map/index.html"><img data-theme-light="../../static/icons/lost-register-map.svg" data-theme-dark="../../static/icons/lost-register-map-dark.svg" src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> 지도에서 선택</a>
+          <button class="button register-secondary" id="map-picker-toggle" type="button" aria-expanded="false" aria-controls="map-picker"><img data-theme-light="../../static/icons/lost-register-map.svg" data-theme-dark="../../static/icons/lost-register-map-dark.svg" src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> <span data-map-picker-label>지도에서 선택</span></button>
         </div>
         <p id="lost-place-help" class="register-help"><img data-theme-light="../../static/icons/lost-register-location.svg" data-theme-dark="../../static/icons/lost-register-location-dark.svg" src="../../static/icons/lost-register-location.svg" alt="" width="16" height="16"> 위치를 입력하거나 지도에서 선택해주세요.</p>
+        <div class="register-map-picker" id="map-picker" hidden>
+          <div class="register-map-canvas" id="map-picker-canvas" role="application" aria-label="위치 선택 지도"></div>
+          <div class="register-map-bar">
+            <p class="register-help" id="map-picker-status" aria-live="polite">지도를 눌러 위치를 찍어 주세요. 핀은 끌어서 옮길 수 있어요.</p>
+            <button class="button register-secondary" id="map-picker-clear" type="button" hidden>위치 지우기</button>
+          </div>
+        </div>
         <p class="register-error" id="lost-place-error" role="alert" hidden>상세 장소 항목을 확인해 주세요.</p>
       </div>
       </div>

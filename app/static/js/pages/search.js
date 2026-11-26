@@ -71,6 +71,17 @@
     field('placeLabel').textContent = lost ? '분실 장소' : '보관처';
     field('placeName').textContent = item.placeName;
     card.querySelector('.search-card').dataset.itemId = item.id;
+    if (item.photoUrl) {
+      const fallback = card.querySelector('.search-photo-fallback');
+      const photo = document.createElement('img');
+      photo.className = 'search-photo';
+      photo.alt = item.title;
+      photo.loading = 'lazy';
+      photo.src = item.photoUrl;
+      // 사진을 못 불러오면 원래의 '사진 미등록' 표시로 되돌립니다.
+      photo.addEventListener('error', () => photo.replaceWith(fallback), { once: true });
+      fallback.replaceWith(photo);
+    }
     return card;
   }
 

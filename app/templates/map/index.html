@@ -11,10 +11,12 @@
   <link rel="stylesheet" href="../../static/css/components.css">
   <link rel="stylesheet" href="../../static/css/components/item-filters.css">
   <link rel="stylesheet" href="../../static/css/pages/map.css">
-  <script src="../../static/js/pages/map.js" defer></script>
   <script src="../../static/js/common.js" defer></script>
   <script src="../../static/js/api/auth.js" defer></script>
   <script src="../../static/js/components/account-nav.js" defer></script>
+  <script src="../../static/js/config.js" defer></script>
+  <script src="../../static/js/api/items.js" defer></script>
+  <script src="../../static/js/pages/map.js" defer></script>
   <link rel="stylesheet" href="../../static/css/theme.css">
 </head>
 <body>
@@ -62,11 +64,12 @@
         </summary>
         <form id="map-filters" class="filter-fields">
           <div class="filter-primary">
-            <label>시·도 <span class="required">*</span><select name="province" data-filter="province"><option value="" class="filter-hint">선택해주세요</option><option value="서울">서울특별시</option></select></label>
-            <label>시·군·구 <span class="required">*</span><select name="district" data-filter="district"><option value="" class="filter-hint">선택해주세요</option><option value="동작구">동작구</option></select></label>
+            <label>게시물 유형<select name="type" data-filter="type"><option value="">전체</option><option value="found">습득물</option><option value="lost">분실물</option></select></label>
+            <label>시·도<select name="province" data-filter="province"><option value="">지도 화면 기준</option></select></label>
+            <label>시·군·구<select name="district" data-filter="district" disabled><option value="">전체</option></select></label>
           </div>
           <div class="filter-secondary">
-            <label>물품 분류<select name="category" data-filter="category"><option value="">전체 물품</option><option>휴대폰</option><option>노트북</option><option>우산</option><option>지갑</option></select></label>
+            <label>물품 분류<select name="category" data-filter="category"><option value="">전체 물품</option></select></label>
             <fieldset><legend>분실·습득 기간</legend><div class="dates">
               <label><span>시작일 선택</span><input type="date" name="startDate" aria-label="분실·습득 시작일"></label><span aria-hidden="true">~</span>
               <label><span>종료일 선택</span><input type="date" name="endDate" aria-label="분실·습득 종료일"></label>
@@ -79,43 +82,43 @@
     </section>
     <section class="map-explore" aria-label="주변 습득물과 지도">
       <div class="map-viewport">
-        <!-- SDK 전용 컨테이너. 기존 home.js는 자동 위치 요청을 포함하므로 여기서 로드하지 않습니다.
-             SDK 연결 시 이 컨테이너 안의 이미지만 교체하고 바깥 높이와 UI 오버레이는 유지합니다. -->
-        <div id="find-map-canvas" data-map-canvas><img class="map-image" data-theme-light="../../static/images/find-map.png" data-theme-dark="../../static/images/find-map-dark.png" src="../../static/images/find-map.png" alt="숭실대입구역과 서울 동작구 주변 지도"></div>
-        <div class="map-markers" data-map-markers></div>
-        <button type="button" class="map-research" data-map-action="search-area">↻ 이 지역에서 다시 검색</button>
-        <div class="map-zoom" aria-label="지도 확대 축소"><button type="button" aria-label="지도 확대" data-map-action="zoom-in">+</button><button type="button" aria-label="지도 축소" data-map-action="zoom-out">−</button></div>
-        <span class="map-scale" data-map-scale>── 500m</span>
+        <!-- Google 지도(map.js)가 이 컨테이너에 그려집니다. 불러오지 못하면 아래 이미지와 안내가 남습니다. -->
+        <div id="find-map-canvas" data-map-canvas><img class="map-image" data-theme-light="../../static/images/find-map.png" data-theme-dark="../../static/images/find-map-dark.png" src="../../static/images/find-map.png" alt=""></div>
+        <p class="map-notice" data-map-notice role="status" hidden></p>
+        <ul class="map-legend" aria-label="핀 색상 안내"><li><span class="map-legend-dot is-found"></span>습득물</li><li><span class="map-legend-dot is-lost"></span>분실물</li></ul>
+        <button type="button" class="map-research" data-map-action="search-area" hidden>↻ 이 지역에서 다시 검색</button>
+        <div class="map-zoom" aria-label="지도 확대 축소"><button type="button" aria-label="지도 확대" data-map-action="zoom-in">+</button><button type="button" aria-label="지도 축소" data-map-action="zoom-out">−</button><button type="button" class="map-locate" aria-label="내 위치로 이동" data-map-action="locate">◎</button></div>
         <section class="map-detail" data-map-detail hidden aria-labelledby="map-detail-title" tabindex="-1">
           <button class="map-detail-close" type="button" data-detail-close aria-label="습득물 정보 닫기"><img data-theme-light="../../static/icons/map-close.svg" data-theme-dark="../../static/icons/map-close-dark.svg" src="../../static/icons/map-close.svg" alt=""></button>
           <p class="map-item-category"><span data-field="status"></span> · <span data-field="category"></span></p>
           <h2 id="map-detail-title" data-field="name"></h2>
           <p class="map-detail-place" data-field="storagePlace"></p>
           <p class="map-item-date"><span data-date-label>습득일</span> <span data-field="foundDate"></span></p>
-          <p class="map-detail-note">방문 전 상세 정보에서 보관 장소를 확인하세요.</p>
+          <p class="map-detail-region" data-field="region"></p>
+          <p class="map-detail-note" data-detail-note>방문 전 보관 장소에 물건이 있는지 먼저 확인하세요.</p>
           <button class="button" type="button" data-item-detail>상세 정보 보기 →</button>
         </section>
       </div>
       <section class="map-results" data-item-results data-state="empty" aria-labelledby="nearby-title">
-        <div class="map-results-heading"><h2 id="nearby-title">주변 습득물</h2><span><span data-item-count>0</span>건</span></div>
-        <p class="map-region" data-map-region>서울 동작구 · 현재 지도 기준</p>
-        <ul class="map-item-list" data-item-list aria-label="주변 습득물 목록"></ul>
-        <p class="map-empty" data-item-empty role="status">주변 습득물이 없습니다.</p>
+        <div class="map-results-heading"><h2 id="nearby-title" data-results-title>이 지역의 분실·습득물</h2><span><span data-item-count>0</span>건</span></div>
+        <p class="map-region" data-map-region>지도를 불러오는 중…</p>
+        <ul class="map-item-list" data-item-list aria-label="분실·습득물 목록"></ul>
+        <p class="map-empty" data-item-empty role="status">이 지역에 등록된 물건이 없어요.</p>
       </section>
     </section>
     <!-- 기존 items/list.html의 template + data-field 반복 방식. 사진은 데이터가 있을 때만 표시합니다. -->
     <template id="map-item-template">
       <li class="map-item-card" data-item-id="">
-        <button class="map-item-select" type="button" data-item-select aria-pressed="false" aria-controls="map-detail-title">
+        <button class="map-item-select" type="button" data-item-select aria-pressed="false">
           <img class="map-item-photo" data-field="photo" alt="" hidden>
           <span class="map-item-category"><span data-field="status"></span> · <span data-field="category"></span></span>
           <span class="map-item-name" data-field="name"></span>
           <span class="map-item-place" data-field="storagePlace"></span>
           <span class="map-item-date"><span data-date-label>습득일</span> <span data-field="foundDate"></span></span>
+          <span class="map-item-nopin" data-no-pin hidden>위치 정보 없음</span>
         </button>
       </li>
     </template>
-    <template id="map-marker-template"><button type="button" class="map-marker" data-item-id="" aria-pressed="false"><img src="../../static/icons/map-pin.svg" alt=""><img class="selected-pin" data-theme-light="../../static/icons/map-pin-selected.svg" data-theme-dark="../../static/icons/map-pin-selected-dark.svg" src="../../static/icons/map-pin-selected.svg" alt=""></button></template>
     <aside class="map-help"><div><h2>찾는 물건이 보이지 않나요?</h2><p>검색 지역을 넓히거나, 분실물을 등록해 소중한 물건을 찾을 단서를 남겨보세요.</p></div><a href="../items/register-lost.html">분실물 등록하기 →</a></aside>
 </main>
 <footer class="site-footer">

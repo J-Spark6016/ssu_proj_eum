@@ -4,11 +4,12 @@
       → { radius, items: [{id, title, category, status, placeName, province, district, lat, lng, foundAt, foundAtMs, distanceM}] }
   GET /api/items?keyword=&type=&province=&district=&category=&startDate=&endDate=   목록·검색 화면 (발생일 최신순, 최대 200건)
       keyword: 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소에 들어 있는 물건 (예: "검정 지갑")
-      → { items: [...] }   type: "" 전체 / "found" 습득물 / "lost" 분실물
+      → { items: [...] }   type: "" 전체 / "found" 습득물 / "lost" 분실물, photoUrl: 대표 사진 주소 또는 null
+      &minLat=&maxLat=&minLng=&maxLng=  (선택) 지도 화면 범위 안에서 좌표가 있는 물건만. 네 값을 함께 보냅니다.
   GET /api/items/filters  필터 선택지 → { regions: {시·도: [시·군·구, ...]}, categories: [...] }
   POST /api/items                        multipart 등록 → 201 {item}
   GET /api/items/<id>                    작성자의 등록 확인 → {item}
-  GET /api/items/photos/<filename>       업로드 사진
+  GET /api/items/photos/<filename>       업로드 사진 (DB의 item_photos.image_data, 없으면 예전 서버 폴더)
 
 실패 응답: { "code", "message" }
 """
@@ -16,7 +17,7 @@ import math
 import re
 from datetime import date
 
-from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory, session
+from flask import Blueprint, Response, abort, current_app, jsonify, request, send_from_directory, session
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from ..repositories.found_item_repository import ItemFilters
@@ -46,7 +47,12 @@ def handle_item_error(error):
 @bp.errorhandler(ItemRepositoryError)
 @bp.errorhandler(UserRepositoryTimeoutError)
 def handle_item_database_error(error):
-    current_app.logger.warning("Item database request failed in %s", request.endpoint)
+    if isinstance(error, ItemRepositoryError):
+        # 원인을 서버 터미널에 남깁니다. 1054(없는 칸)면 DB 업그레이드(scripts/migrate_003_item_photos_blob.sql)가 필요합니다.
+        current_app.logger.warning("Item database request failed in %s: errno=%s %s",
+                                   request.endpoint, error.errno, error.detail)
+    else:
+        current_app.logger.warning("Item database request failed in %s", request.endpoint)
     if request.method == "POST":
         return _error(503, "DB_UNAVAILABLE", "DB 응답을 확인하지 못했어요. 잠시 후 같은 화면에서 다시 등록해 주세요.")
     if isinstance(error, UserRepositoryTimeoutError) or error.timed_out:
@@ -86,7 +92,15 @@ def registration_detail(item_id):
 def item_photo(filename):
     if not re.fullmatch(r"[0-9a-f]{32}\.(jpg|png)", filename):
         abort(404)
-    response = send_from_directory(current_app.config["ITEM_UPLOAD_DIR"], filename, max_age=86400)
+    stored = current_app.extensions["item_service"].photo(filename)
+    if stored:
+        content_type, data = stored
+        response = Response(data, mimetype=content_type)
+        # 사진 주소는 사진마다 새로 만들고 내용이 바뀌지 않으므로 오래 캐시해도 됩니다.
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    else:
+        # DB에 사진 데이터가 없으면 예전 방식으로 서버 폴더에 저장된 사진을 찾습니다.
+        response = send_from_directory(current_app.config["ITEM_UPLOAD_DIR"], filename, max_age=86400)
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -149,9 +163,18 @@ def search():
     if start and end and start > end:
         return _error(400, "INVALID_DATE_RANGE", "종료일은 시작일과 같거나 이후여야 해요.")
 
+    bbox_keys = ("minLat", "maxLat", "minLng", "maxLng")
+    bbox = None
+    if any(request.args.get(key) for key in bbox_keys):
+        min_lat, max_lat = (_number(request.args.get(k), -90, 90) for k in bbox_keys[:2])
+        min_lng, max_lng = (_number(request.args.get(k), -180, 180) for k in bbox_keys[2:])
+        if None in (min_lat, max_lat, min_lng, max_lng) or min_lat > max_lat or min_lng > max_lng:
+            return _error(400, "INVALID_BOUNDS", "지도 범위가 올바르지 않아요.")
+        bbox = (min_lat, max_lat, min_lng, max_lng)
+
     filters = ItemFilters(province=province, district=district, category=category,
                           start=start or None, end=end or None, report_type=item_type,
-                          keyword=keyword)
+                          keyword=keyword, bbox=bbox)
     items = current_app.extensions["found_item_repository"].search(filters)
     return jsonify(items=[{**item.to_public_dict(), "type": item.report_type} for item in items])
 

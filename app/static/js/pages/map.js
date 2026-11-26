@@ -1,59 +1,223 @@
-// 지도 화면 전용 UI. API 호출, 위치 권한 요청, 좌표 계산, 저장은 수행하지 않습니다.
+// 지도에서 찾기 화면.
+// - Google 지도에 분실·습득물 핀을 찍고, 아래 목록 카드·상세 패널과 선택 상태를 맞춥니다.
+// - 시·도를 고르지 않으면 "현재 지도 화면 범위"로, 고르면 "그 지역"으로 검색합니다. (GET /api/items)
+// - 위치 권한은 자동으로 묻지 않습니다. "내 위치로 이동(◎)" 버튼을 눌렀을 때만 요청합니다.
 (() => {
   const page = document.querySelector('.map-page');
   const list = page.querySelector('[data-item-list]');
   const results = page.querySelector('[data-item-results]');
+  const resultsTitle = page.querySelector('[data-results-title]');
+  const regionText = page.querySelector('[data-map-region]');
+  const emptyText = page.querySelector('[data-item-empty]');
   const panel = page.querySelector('[data-map-detail]');
-  const markers = page.querySelector('[data-map-markers]');
+  const detailButton = panel.querySelector('[data-item-detail]');
+  const canvas = page.querySelector('[data-map-canvas]');
+  const notice = page.querySelector('[data-map-notice]');
+  const researchButton = page.querySelector('[data-map-action="search-area"]');
   const form = page.querySelector('#map-filters');
-  const items = new Map();
+  const provinceSelect = form.elements.province;
+  const districtSelect = form.elements.district;
+  const categorySelect = form.elements.category;
+
+  const DEFAULT_CENTER = { lat: 37.5124, lng: 126.9393 }; // 서울 동작구
+  const DEFAULT_ZOOM = 15;
+  const RESULT_LIMIT = 200; // 서버 최대 건수 (app/routes/items.py)
+  const PIN_COLORS = { found: '#142B35', lost: '#005BAC', selected: '#087C72' };
+
+  const items = new Map();    // id → 카드 데이터
+  const markers = new Map();  // id → google.maps.Marker
+  let regions = {};
   let selectedId = null;
   let selectionTrigger = null;
+  let map = null;
+  let mapFailed = false;
+  let userMarker = null;
+  let programmaticMove = false; // 코드가 지도를 옮기는 중이면 "다시 검색" 버튼을 띄우지 않습니다.
+  let requestSeq = 0;
 
   function emit(name, detail) {
     page.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   }
-  function fillFields(root, item) {
-    const lost = item.type === 'lost' || item.type === '분실물';
-    const fields = { ...item, status: item.status ?? (lost ? '분실물' : '보관 중'),
-      storagePlace: lost ? (item.lostPlace ?? item.storagePlace) : (item.storagePlace ?? item.foundPlace),
-      foundDate: lost ? (item.lostDate ?? item.foundDate) : item.foundDate };
-    root.querySelectorAll('[data-field]:not(img)').forEach(node => {
-      node.textContent = fields[node.dataset.field] ?? '';
-      if (node.dataset.field === 'name') node.title = fields.name ?? '';
-    });
-    root.querySelectorAll('[data-date-label]').forEach(node => { node.textContent = lost ? '분실일' : '습득일'; });
+  const isLost = (item) => item.type === 'lost' || item.type === '분실물';
+  const hasPoint = (item) => Number.isFinite(item.lat) && Number.isFinite(item.lng);
+
+  // ── 지도 불러오기 ──────────────────────────────────────────
+  let mapsReady = null;
+  function loadMaps() {
+    const key = window.EUM_CONFIG && window.EUM_CONFIG.GOOGLE_MAPS_API_KEY;
+    if (!key) return Promise.reject(new Error('NO_KEY'));
+    if (window.google?.maps?.Map) return Promise.resolve();
+    if (!mapsReady) {
+      mapsReady = new Promise((resolve, reject) => {
+        window.initEumFindMap = resolve;
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}` +
+          '&language=ko&region=KR&callback=initEumFindMap';
+        script.async = true;
+        script.onerror = () => { mapsReady = null; reject(new Error('LOAD_FAILED')); };
+        document.head.append(script);
+      });
+    }
+    return mapsReady;
   }
-  // 기존 목록의 항목 개수 → empty/list 상태 전환 방식을 재사용합니다.
+
+  function pinIcon(type, selected) {
+    const color = selected ? PIN_COLORS.selected : PIN_COLORS[type] || PIN_COLORS.found;
+    const [w, h] = selected ? [48, 55] : [36, 42];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="46" viewBox="0 0 40 46">` +
+      `<path d="M20 3C10.6 3 4 10.1 4 19C4 29.2 20 43 20 43C20 43 36 29.2 36 19C36 10.1 29.4 3 20 3Z" fill="${color}" stroke="white" stroke-width="2.5"/>` +
+      `<circle cx="20" cy="18.5" r="5" fill="white"/></svg>`;
+    return {
+      url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+      scaledSize: new google.maps.Size(w, h),
+      anchor: new google.maps.Point(w / 2, h),
+    };
+  }
+
+  function showNotice(message) {
+    notice.textContent = message;
+    notice.hidden = !message;
+  }
+
+  let moveTimer = null;
+  function moveMap(action) {
+    programmaticMove = true;
+    action();
+    // 지도가 실제로 움직이지 않으면 idle이 오지 않을 수 있어 시간으로도 풀어 줍니다.
+    clearTimeout(moveTimer);
+    const release = () => { clearTimeout(moveTimer); programmaticMove = false; };
+    google.maps.event.addListenerOnce(map, 'idle', release);
+    moveTimer = setTimeout(release, 1500);
+  }
+
+  function createMap(center, zoom) {
+    canvas.replaceChildren();
+    const created = new google.maps.Map(canvas, {
+      center, zoom,
+      colorScheme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'DARK' : 'LIGHT',
+      disableDefaultUI: true,
+      scaleControl: true,
+      clickableIcons: false,
+      gestureHandling: 'greedy',
+    });
+    // 사용자가 지도를 직접 옮기거나 확대·축소하면 "이 지역에서 다시 검색"을 보여 줍니다.
+    created.addListener('dragend', () => { researchButton.hidden = false; });
+    created.addListener('zoom_changed', () => { if (!programmaticMove) researchButton.hidden = false; });
+    created.addListener('click', () => { if (selectedId) closeSelection(); });
+    return created;
+  }
+
+  async function initMap() {
+    window.gm_authFailure = () => failMap('Google 지도 키를 확인하지 못했어요. 목록으로 결과를 보여 드릴게요.');
+    try {
+      await loadMaps();
+    } catch {
+      failMap('지도를 불러오지 못했어요. 목록으로 결과를 보여 드릴게요.');
+      return;
+    }
+    map = createMap(DEFAULT_CENTER, DEFAULT_ZOOM);
+    google.maps.event.addListenerOnce(map, 'idle', () => search());
+  }
+
+  function failMap(message) {
+    if (mapFailed) return;
+    mapFailed = true;
+    map = null;
+    markers.clear();
+    researchButton.hidden = true;
+    page.querySelector('.map-zoom').hidden = true;
+    showNotice(message);
+    search();
+  }
+
+  // 다크 모드 전환: colorScheme은 바꿀 수 없어서 같은 위치로 지도를 새로 만들고 핀을 옮겨 붙입니다.
+  window.addEventListener('eum:themechange', () => {
+    if (!map) return;
+    const previous = map;
+    map = createMap(previous.getCenter(), previous.getZoom());
+    markers.forEach((marker) => marker.setMap(map));
+    if (userMarker) userMarker.setMap(map);
+    google.maps.event.clearInstanceListeners(previous);
+  });
+
+  // ── 핀 ────────────────────────────────────────────────────
+  function renderMarkers() {
+    markers.forEach((marker) => marker.setMap(null));
+    markers.clear();
+    if (!map) return;
+    items.forEach((item, id) => {
+      if (!hasPoint(item)) return;
+      const marker = new google.maps.Marker({
+        map,
+        position: { lat: item.lat, lng: item.lng },
+        title: `${isLost(item) ? '분실물' : '습득물'} · ${item.name}`,
+        icon: pinIcon(isLost(item) ? 'lost' : 'found', id === selectedId),
+        zIndex: id === selectedId ? 1000 : 1,
+      });
+      marker.addListener('click', () => selectItem(id));
+      markers.set(id, marker);
+    });
+  }
+
+  function updateMarkerIcons() {
+    markers.forEach((marker, id) => {
+      const item = items.get(id);
+      marker.setIcon(pinIcon(isLost(item) ? 'lost' : 'found', id === selectedId));
+      marker.setZIndex(id === selectedId ? 1000 : 1);
+    });
+  }
+
+  // ── 목록 카드·상세 패널 ─────────────────────────────────────
+  function fillFields(root, item) {
+    root.querySelectorAll('[data-field]:not(img)').forEach((node) => {
+      node.textContent = item[node.dataset.field] ?? '';
+      if (node.dataset.field === 'name') node.title = item.name ?? '';
+    });
+    root.querySelectorAll('[data-date-label]').forEach((node) => { node.textContent = isLost(item) ? '분실일' : '습득일'; });
+  }
+
   function setResultsState() {
     const count = list.childElementCount;
     results.dataset.state = count ? 'list' : 'empty';
     results.querySelector('[data-item-count]').textContent = count;
-    results.querySelector('[data-item-empty]').hidden = count > 0;
+    emptyText.hidden = count > 0;
   }
+
   function closeSelection(restoreFocus = false) {
     selectedId = null;
     panel.hidden = true;
     delete panel.dataset.itemId;
-    page.querySelectorAll('[data-item-select], .map-marker').forEach(node => node.setAttribute('aria-pressed', 'false'));
+    page.querySelectorAll('[data-item-select]').forEach((node) => node.setAttribute('aria-pressed', 'false'));
+    updateMarkerIcons();
     if (restoreFocus && selectionTrigger?.isConnected) selectionTrigger.focus({ preventScroll: true });
     emit('eum:map-selection', { id: null });
   }
-  // SDK 마커 클릭 시 같은 ID로 eumMapUI.selectItem(id)를 호출합니다.
+
+  // 핀·카드 어느 쪽을 눌러도 같은 함수로 선택합니다.
   function selectItem(id, trigger) {
     id = String(id);
-    if (!items.has(id)) return false;
+    const item = items.get(id);
+    if (!item) return false;
     selectedId = id;
-    selectionTrigger = trigger ?? [...list.children].find(node => node.dataset.itemId === id)?.querySelector('button');
-    fillFields(panel, items.get(id));
+    const card = [...list.children].find((node) => node.dataset.itemId === id);
+    selectionTrigger = trigger ?? card?.querySelector('button');
+
+    const lost = isLost(item);
+    fillFields(panel, { ...item, storagePlace: `${lost ? '분실 장소' : '보관 장소'} · ${item.storagePlace || '정보 없음'}` });
+    panel.querySelector('[data-detail-note]').textContent = lost
+      ? '이 물건을 보셨다면 습득물로 등록해 주인에게 알려 주세요.'
+      : '방문 전 보관 장소에 물건이 있는지 먼저 확인하세요.';
+    detailButton.dataset.itemId = id;
     panel.dataset.itemId = id;
-    panel.querySelector('[data-item-detail]').dataset.itemId = id;
     panel.hidden = false;
-    page.querySelectorAll('[data-item-select], .map-marker').forEach(node => {
+
+    page.querySelectorAll('[data-item-select]').forEach((node) => {
       node.setAttribute('aria-pressed', String(node.dataset.itemId === id));
     });
-    // 선택된 목록 항목만 목록의 가로 스크롤 안에서 드러냅니다. 페이지 위치는 바꾸지 않습니다.
-    const card = [...list.children].find(node => node.dataset.itemId === id);
+    updateMarkerIcons();
+    if (map && hasPoint(item)) moveMap(() => map.panTo({ lat: item.lat, lng: item.lng }));
+
+    // 선택한 카드가 목록의 가로 스크롤 안에서 보이게 합니다. (페이지 위치는 그대로)
     if (card) {
       const box = card.getBoundingClientRect(), viewport = list.getBoundingClientRect();
       if (box.left < viewport.left) list.scrollLeft -= viewport.left - box.left;
@@ -62,8 +226,8 @@
     emit('eum:map-selection', { id });
     return true;
   }
-  // item: {id, name, category, photo?, type?, status?, storagePlace?, foundPlace?, foundDate?, lostPlace?, lostDate?}
-  // ID는 필수이며 중복 ID는 기존 카드를 갱신합니다. 검증용 초기 데이터는 넣지 않습니다.
+
+  // item: {id, type, name, category, status, storagePlace, foundDate, region, lat, lng, photo?}
   function appendItem(item) {
     if (item.id == null || String(item.id) === '') throw new TypeError('물품 ID가 필요합니다.');
     const id = String(item.id);
@@ -71,8 +235,9 @@
     const card = fragment.querySelector('li');
     const button = card.querySelector('[data-item-select]');
     card.dataset.itemId = button.dataset.itemId = id;
-    card.dataset.itemType = item.type === 'lost' || item.type === '분실물' ? 'lost' : 'found';
+    card.dataset.itemType = isLost(item) ? 'lost' : 'found';
     fillFields(card, item);
+    card.querySelector('[data-no-pin]').hidden = hasPoint(item) || mapFailed;
     const photo = card.querySelector('[data-field="photo"]');
     if (item.photo) {
       photo.addEventListener('error', () => { photo.hidden = true; }, { once: true });
@@ -81,70 +246,219 @@
       photo.hidden = false;
     }
     button.addEventListener('click', () => selectItem(id, button));
-    const old = [...list.children].find(node => node.dataset.itemId === id);
+    const old = [...list.children].find((node) => node.dataset.itemId === id);
     if (old) old.replaceWith(card); else list.append(card);
     items.set(id, { ...item });
     setResultsState();
-    if (selectedId === id) selectItem(id, button);
     return card;
   }
-  // SDK 담당자가 계산한 화면 좌표(컨테이너 너비/높이에 대한 0~100%)만 받습니다.
-  // 실제 위경도 변환은 여기서 하지 않습니다. SDK 자체 마커를 쓰면 이 함수는 불필요합니다.
-  function setMarkerPosition(id, position) {
-    id = String(id);
-    if (!items.has(id)) return false;
-    if (![position.x, position.y].every(value => Number.isFinite(value) && value >= 0 && value <= 100)) return false;
-    let marker = [...markers.children].find(node => node.dataset.itemId === id);
-    if (!marker) {
-      marker = page.querySelector('#map-marker-template').content.firstElementChild.cloneNode(true);
-      marker.dataset.itemId = id;
-      marker.addEventListener('click', () => selectItem(id, marker));
-      markers.append(marker);
-    }
-    marker.setAttribute('aria-label', items.get(id).name ?? '물품');
-    marker.setAttribute('aria-pressed', String(selectedId === id));
-    marker.style.left = `${position.x}%`;
-    marker.style.top = `${position.y}%`;
-    return true;
-  }
+
   function clearItems() {
     closeSelection();
     items.clear();
     list.replaceChildren();
-    markers.replaceChildren();
+    renderMarkers();
     setResultsState();
   }
+
+  // API 응답(app/routes/items.py) → 카드 데이터
+  function toCardItem(apiItem) {
+    const lost = apiItem.type === 'lost';
+    const storageStatus = !lost && apiItem.status && apiItem.status !== '보관중' ? ` · ${apiItem.status}` : '';
+    return {
+      id: apiItem.id,
+      type: lost ? 'lost' : 'found',
+      name: apiItem.title,
+      category: apiItem.category,
+      status: (lost ? '분실물' : '습득물') + storageStatus,
+      storagePlace: apiItem.placeName,
+      foundDate: (apiItem.foundAt || '').slice(0, 10).replaceAll('-', '.'),
+      region: [apiItem.province, apiItem.district].filter(Boolean).join(' '),
+      lat: apiItem.lat,
+      lng: apiItem.lng,
+      photo: apiItem.photoUrl,
+    };
+  }
+
+  // ── 검색 ──────────────────────────────────────────────────
+  function currentFilters() {
+    const data = new FormData(form);
+    return {
+      type: data.get('type') || '',
+      province: data.get('province') || '',
+      district: districtSelect.disabled ? '' : (data.get('district') || ''),
+      category: data.get('category') || '',
+      startDate: data.get('startDate') || '',
+      endDate: data.get('endDate') || '',
+    };
+  }
+
+  function resultsHeading(type) {
+    return type === 'found' ? '습득물' : type === 'lost' ? '분실물' : '분실·습득물';
+  }
+
+  async function search() {
+    const filters = currentFilters();
+    if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+      showNotice('종료일은 시작일과 같거나 이후로 골라 주세요.');
+      return;
+    }
+    const byRegion = Boolean(filters.province) || !map;
+    const params = { ...filters };
+    if (!byRegion) {
+      const bounds = map.getBounds();
+      if (bounds) {
+        const ne = bounds.getNorthEast(), sw = bounds.getSouthWest();
+        Object.assign(params, { minLat: sw.lat(), maxLat: ne.lat(), minLng: sw.lng(), maxLng: ne.lng() });
+      }
+    }
+
+    const seq = ++requestSeq;
+    researchButton.hidden = true;
+    if (!mapFailed) showNotice('');
+    results.setAttribute('aria-busy', 'true');
+    regionText.textContent = '불러오는 중…';
+    const res = await EumItems.list(params);
+    if (seq !== requestSeq) return; // 그 사이에 새 검색을 시작했으면 이전 응답은 버립니다.
+    results.removeAttribute('aria-busy');
+
+    clearItems();
+    resultsTitle.textContent = `${byRegion && filters.province ? '이 지역' : '지도 화면'}의 ${resultsHeading(filters.type)}`;
+    if (!res.ok) {
+      regionText.textContent = '목록을 불러오지 못했어요.';
+      emptyText.textContent = res.message;
+      return;
+    }
+    res.items.forEach((item) => appendItem(toCardItem(item)));
+    renderMarkers();
+    setResultsState();
+
+    const where = filters.province
+      ? `${filters.province} ${filters.district || '전체'}`
+      : (map ? '현재 지도 화면 기준' : '전체 지역');
+    const capped = res.items.length >= RESULT_LIMIT ? ` · 최근 ${RESULT_LIMIT}건까지 보여요` : '';
+    regionText.textContent = where + capped;
+    const filtered = Boolean(filters.type || filters.category || filters.startDate || filters.endDate);
+    emptyText.textContent = filtered
+      ? '조건에 맞는 물건이 없어요. 조건을 바꾸거나 지도를 옮겨 보세요.'
+      : '이 지역에 등록된 물건이 없어요. 지도를 옮기거나 축소해 보세요.';
+
+    if (map && filters.province) fitToResults(filters);
+    emit('eum:map-search', { filters, count: res.items.length });
+  }
+
+  // 지역으로 검색했으면 결과 핀이 모두 보이게 지도를 맞춥니다. 핀이 없으면 지역 이름으로 위치를 찾습니다.
+  async function fitToResults(filters) {
+    const points = [...items.values()].filter(hasPoint);
+    if (points.length === 1) {
+      moveMap(() => { map.setCenter({ lat: points[0].lat, lng: points[0].lng }); map.setZoom(16); });
+      return;
+    }
+    if (points.length > 1) {
+      const bounds = new google.maps.LatLngBounds();
+      points.forEach((p) => bounds.extend({ lat: p.lat, lng: p.lng }));
+      moveMap(() => map.fitBounds(bounds, 64));
+      return;
+    }
+    try {
+      const { results: found } = await new google.maps.Geocoder().geocode({
+        address: `${filters.province} ${filters.district}`.trim(), region: 'KR',
+      });
+      const viewport = found[0]?.geometry.viewport;
+      if (viewport) moveMap(() => map.fitBounds(viewport));
+    } catch { /* Geocoding API가 꺼져 있으면 지도는 그대로 둡니다. */ }
+  }
+
+  // ── 내 위치 ───────────────────────────────────────────────
+  function locate() {
+    if (!map) return;
+    if (!navigator.geolocation) { showNotice('이 브라우저에서는 위치 정보를 쓸 수 없어요.'); return; }
+    showNotice('내 위치를 확인하는 중…');
+    navigator.geolocation.getCurrentPosition((pos) => {
+      showNotice('');
+      const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      if (!userMarker) {
+        userMarker = new google.maps.Marker({
+          map, title: '내 위치', zIndex: 2000,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#4285F4', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3 },
+        });
+      }
+      userMarker.setPosition(here);
+      // 내 위치로 옮기면 지역 조건 대신 지도 화면 기준으로 다시 찾습니다.
+      provinceSelect.value = '';
+      updateDistrictOptions();
+      moveMap(() => { map.setCenter(here); map.setZoom(DEFAULT_ZOOM); });
+      google.maps.event.addListenerOnce(map, 'idle', () => search());
+    }, () => {
+      showNotice('위치 정보를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.');
+    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 });
+  }
+
+  // ── 필터 ──────────────────────────────────────────────────
+  function fillOptions(select, values) {
+    select.replaceChildren(select.options[0]);
+    for (const value of values) select.append(new Option(value, value));
+  }
+  function updateDistrictOptions() {
+    fillOptions(districtSelect, regions[provinceSelect.value] || []);
+    districtSelect.disabled = !provinceSelect.value;
+  }
+  async function loadFilterOptions() {
+    const res = await EumItems.filters();
+    if (!res.ok) return; // 선택지가 없어도 지도 화면 기준 검색은 할 수 있습니다.
+    regions = res.regions;
+    fillOptions(provinceSelect, Object.keys(regions));
+    fillOptions(categorySelect, res.categories);
+    updateDistrictOptions();
+  }
+
   const dateInputs = [...form.querySelectorAll('input[type="date"]')];
   function syncDates() {
-    dateInputs.forEach(input => { input.toggleAttribute('data-empty', !input.value); });
-    // 날짜 범위를 네이티브 입력 제약으로 제한합니다.
+    dateInputs.forEach((input) => { input.toggleAttribute('data-empty', !input.value); });
     form.elements.endDate.min = form.elements.startDate.value;
     form.elements.startDate.max = form.elements.endDate.value;
   }
-  dateInputs.forEach(input => input.addEventListener('input', syncDates));
-  // reset의 기본 동작이 입력값을 비운 다음 표시와 날짜 제약을 갱신합니다.
-  form.addEventListener('reset', () => setTimeout(syncDates, 0));
-  form.addEventListener('submit', event => {
+  dateInputs.forEach((input) => input.addEventListener('input', syncDates));
+  provinceSelect.addEventListener('change', updateDistrictOptions);
+  form.addEventListener('submit', (event) => {
     event.preventDefault();
-    // TODO 검색 API: 이 이벤트의 filters를 서버 요청에 사용하고 응답으로 clearItems/appendItem 호출.
-    emit('eum:map-search', { filters: Object.fromEntries(new FormData(form)) });
+    search();
   });
-  page.querySelectorAll('[data-map-action]').forEach(button => button.addEventListener('click', () => {
-    // TODO SDK: zoom-in/out은 지도 확대/축소, search-area는 현재 지도 bounds 검색에 연결.
-    // 이미지 확대나 가짜 검색 결과는 만들지 않습니다.
-    emit('eum:map-action', { action: button.dataset.mapAction, filters: Object.fromEntries(new FormData(form)) });
+  // 초기화: 입력값을 비운 뒤(reset 기본 동작 이후) 지도 화면 기준으로 다시 찾습니다.
+  form.addEventListener('reset', () => setTimeout(() => {
+    syncDates();
+    updateDistrictOptions();
+    search();
+  }, 0));
+
+  // ── 지도 위 버튼 ───────────────────────────────────────────
+  page.querySelectorAll('[data-map-action]').forEach((button) => button.addEventListener('click', () => {
+    const action = button.dataset.mapAction;
+    if (action === 'search-area') {
+      // 지도를 옮긴 뒤 다시 검색하면 지역 조건은 풀고 화면 범위로 찾습니다. (다른 조건은 유지)
+      provinceSelect.value = '';
+      updateDistrictOptions();
+      search();
+    } else if (action === 'locate') {
+      locate();
+    } else if (map) {
+      map.setZoom(map.getZoom() + (action === 'zoom-in' ? 1 : -1));
+    }
+    emit('eum:map-action', { action });
   }));
+
   panel.querySelector('[data-detail-close]').addEventListener('click', () => closeSelection(true));
-  page.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closeSelection(true); }
-  });
-  panel.querySelector('[data-item-detail]').addEventListener('click', () => {
+  detailButton.addEventListener('click', () => {
     // TODO 물품 상세 페이지가 준비되면 이 ID로 상세 화면 이동을 연결합니다.
     emit('eum:map-detail', { id: selectedId });
   });
-  // 지역/분류 option 데이터는 담당자가 [data-filter] select에 추가할 수 있습니다.
-  // home.js의 Google Maps 생성 방식은 SDK 연결 시 참고하되 locate() 자동 호출은 재사용하지 않습니다.
-  window.eumMapUI = { appendItem, clearItems, selectItem, closeSelection, setMarkerPosition, setResultsState };
+  page.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closeSelection(true); }
+  });
+
+  window.eumMapUI = { appendItem, clearItems, selectItem, closeSelection, setResultsState, search };
   syncDates();
   setResultsState();
+  loadFilterOptions();
+  initMap();
 })();

@@ -1,4 +1,4 @@
-"""등록 폼 검증, 이미지 저장과 신고 등록을 처리합니다."""
+"""등록 폼 검증, 이미지 정리와 신고 등록을 처리합니다. 사진은 item_photos.image_data(DB)에 저장합니다."""
 from __future__ import annotations
 
 import io
@@ -11,10 +11,11 @@ from uuid import UUID, uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from ..repositories.mysql_item_repository import ItemRepositoryError
-
-MAX_PHOTO_BYTES = 10 * 1024 * 1024
+MAX_PHOTO_BYTES = 10 * 1024 * 1024   # 올리는 사진 한 장의 최대 크기
 MAX_PHOTOS = 5
+MAX_PHOTO_EDGE = 2048                # DB에 넣기 전에 긴 변을 이 크기까지 줄입니다.
+MAX_STORED_PNG_BYTES = 5 * 1024 * 1024  # 줄여도 큰 PNG(사진을 PNG로 저장한 경우 등)는 JPG로 바꿉니다.
+CONTENT_TYPES = {"jpg": "image/jpeg", "png": "image/png"}
 CATEGORIES = ("지갑", "휴대폰", "이어폰", "가방", "우산", "의류", "기타")
 PROVINCES = {"서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시",
              "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도",
@@ -97,6 +98,7 @@ def normalize_item(form):
 
 
 def normalize_photos(files):
+    """올린 사진을 검사하고 [(확장자, 바이트)]로 돌려줍니다. 메타데이터(EXIF·GPS)는 지우고 크기를 줄입니다."""
     photos = [photo for photo in files if photo.filename]
     if len(photos) > MAX_PHOTOS:
         raise ItemError(400, "INVALID_PHOTOS", "사진은 최대 5장까지 등록할 수 있어요.", "photos")
@@ -114,17 +116,31 @@ def normalize_photos(files):
                         raise ValueError("Unsupported image")
                     image = ImageOps.exif_transpose(source).convert("RGB" if file_format == "JPEG" else "RGBA")
                     image.info.clear()
-                    output = io.BytesIO()
-                    image.save(output, format=file_format)
-                    result.append(("jpg" if file_format == "JPEG" else "png", output.getvalue()))
+                    image.thumbnail((MAX_PHOTO_EDGE, MAX_PHOTO_EDGE), Image.Resampling.LANCZOS)
+                    result.append(_encode(image, file_format))
         except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning):
             raise ItemError(400, "INVALID_PHOTOS", "JPG·PNG 사진을 확인해 주세요. 사진은 최대 2,500만 화소까지 지원해요.", "photos") from None
     return result
 
 
+def _encode(image, file_format):
+    output = io.BytesIO()
+    if file_format == "PNG":
+        image.save(output, format="PNG", optimize=True)
+        if output.tell() <= MAX_STORED_PNG_BYTES:
+            return "png", output.getvalue()
+        # 투명 배경은 흰색으로 채워 JPG로 저장합니다.
+        background = Image.new("RGB", image.size, "white")
+        background.paste(image, mask=image.getchannel("A"))
+        image, output = background, io.BytesIO()
+    image.save(output, format="JPEG", quality=85, optimize=True)
+    return "jpg", output.getvalue()
+
+
 class ItemService:
     def __init__(self, repository, upload_dir: Path):
         self.repository = repository
+        # 예전 방식(서버 폴더)으로 저장된 사진을 계속 보여 주기 위한 폴더입니다. 새 사진은 쓰지 않습니다.
         self.upload_dir = upload_dir
 
     def _require_repository(self):
@@ -144,31 +160,16 @@ class ItemService:
         existing = self.repository.find_submission(user_id, data["submission_key"])
         if existing:
             return existing
-        photos = normalize_photos(files)
-        paths = []
-        urls = []
-        try:
-            if photos:
-                self.upload_dir.mkdir(parents=True, exist_ok=True)
-            for extension, content in photos:
-                filename = f"{uuid4().hex}.{extension}"
-                path = self.upload_dir / filename
-                paths.append(path)
-                with path.open("xb") as output:
-                    output.write(content)
-                urls.append(f"/api/items/photos/{filename}")
-            item = self.repository.create(user_id, data, urls)
-        except ItemRepositoryError as error:
-            # COMMIT 응답이 유실됐다면 저장됐을 수 있으므로 참조 가능한 사진을 보존합니다.
-            if not error.outcome_unknown:
-                for path in paths:
-                    path.unlink(missing_ok=True)
-            raise
-        except Exception:
-            for path in paths:
-                path.unlink(missing_ok=True)
-            raise
-        for path, url in zip(paths, urls):
-            if url not in item["photoUrls"]:
-                path.unlink(missing_ok=True)
-        return item
+        photos = [
+            {"url": f"/api/items/photos/{uuid4().hex}.{extension}",
+             "content_type": CONTENT_TYPES[extension], "data": content}
+            for extension, content in normalize_photos(files)
+        ]
+        # 신고와 사진을 한 트랜잭션으로 저장하므로, 실패하면 둘 다 남지 않습니다.
+        return self.repository.create(user_id, data, photos)
+
+    def photo(self, filename):
+        """사진 주소의 파일 이름으로 DB에 저장된 사진을 찾습니다. → (content_type, bytes) 또는 None"""
+        if self.repository is None:
+            return None
+        return self.repository.find_photo(f"/api/items/photos/{filename}")

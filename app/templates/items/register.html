@@ -161,12 +161,20 @@
       <div class="register-wide">
         <div class="register-field">
         <label for="found-place">상세 장소</label>
-        <input maxlength="255" id="found-place" name="found-place" maxlength="255" aria-describedby="found-place-error" type="text" placeholder="예: 숭실대입구역 3번 출구 앞 벤치">
+        <div class="lost-register-place">
+          <input maxlength="255" id="found-place" name="found-place" maxlength="255" aria-describedby="found-place-error" type="text" placeholder="예: 숭실대입구역 3번 출구 앞 벤치">
+          <button class="button register-secondary" id="map-picker-toggle" type="button" aria-expanded="false" aria-controls="map-picker"><img data-theme-light="../../static/icons/lost-register-map.svg" data-theme-dark="../../static/icons/lost-register-map-dark.svg" src="../../static/icons/lost-register-map.svg" alt="" width="20" height="20"> <span data-map-picker-label>지도에서 선택</span></button>
+        </div>
 
         <p class="register-error" id="found-place-error" role="alert" hidden>상세 장소 항목을 확인해 주세요.</p>
       </div>
-        <!-- 주소 검색 및 지도 연동 시 이 영역을 사용합니다. -->
-        <div id="found-location-integration" hidden></div>
+        <div class="register-map-picker" id="map-picker" hidden>
+          <div class="register-map-canvas" id="map-picker-canvas" role="application" aria-label="위치 선택 지도"></div>
+          <div class="register-map-bar">
+            <p class="register-help" id="map-picker-status" aria-live="polite">지도를 눌러 위치를 찍어 주세요. 핀은 끌어서 옮길 수 있어요.</p>
+            <button class="button register-secondary" id="map-picker-clear" type="button" hidden>위치 지우기</button>
+          </div>
+        </div>
       </div>
       <fieldset class="register-wide">
         <legend>보관 주체 <span class="register-required">*</span></legend>

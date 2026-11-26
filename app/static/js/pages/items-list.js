@@ -73,6 +73,7 @@ function toCardItem(apiItem) {
     foundDate: apiItem.foundAt.slice(0, 10).replaceAll('-', '.'),
     storagePlace: apiItem.placeName,
     foundPlace: [apiItem.province, apiItem.district].filter(Boolean).join(' '),
+    photo: apiItem.photoUrl,
   };
 }
 

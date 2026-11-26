@@ -21,6 +21,7 @@ class FoundItem:
     province: str = ""  # 시·도 (예: 서울특별시)
     district: str = ""  # 시·군·구 (예: 동작구)
     report_type: str = "found"
+    photo_url: str | None = None  # 대표 사진(첫 번째 사진) 주소. 사진이 없으면 None
 
     @property
     def found_at_ms(self) -> int:
@@ -39,6 +40,7 @@ class FoundItem:
             "lng": self.lng,
             "foundAt": self.found_at.isoformat(timespec="minutes"),
             "foundAtMs": self.found_at_ms,
+            "photoUrl": self.photo_url,
         }
 
 
@@ -67,15 +69,25 @@ class ItemFilters:
     limit: int = 200
     report_type: str = ""
     keyword: str = ""  # 띄어쓰기로 나눈 단어가 모두 물품명·분류·장소 중 어딘가에 있어야 함
+    bbox: tuple[float, float, float, float] | None = None  # 지도 화면 범위 (min_lat, max_lat, min_lng, max_lng)
 
     @property
     def words(self) -> list[str]:
         return self.keyword.split()[:5]
 
+    def in_bbox(self, item: FoundItem) -> bool:
+        if self.bbox is None:
+            return True
+        if item.lat is None or item.lng is None:
+            return False
+        min_lat, max_lat, min_lng, max_lng = self.bbox
+        return min_lat <= item.lat <= max_lat and min_lng <= item.lng <= max_lng
+
     def matches(self, item: FoundItem) -> bool:
         day = item.found_at.astimezone(KST).date()
         text = f"{item.title} {item.category} {item.place_name}".lower()
         return (
+            self.in_bbox(item) and
             all(word.lower() in text for word in self.words)
             and (not self.province or item.province == self.province)
             and (not self.district or item.district == self.district)

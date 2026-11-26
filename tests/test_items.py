@@ -139,3 +139,42 @@ def test_keyword_matches_every_word_in_title_category_or_place(client):
 def test_keyword_combines_with_filters_and_rejects_long_input(client):
     assert titles(search(client, keyword="지갑", startDate="2026-11-11")) == ["학생증이 든 카드지갑"]
     assert search(client, keyword="가" * 51).status_code == 400
+
+
+# ── 지도에서 찾기: 지도 화면 범위(bbox) 검색 ──
+DONGJAK_BOUNDS = {"minLat": 37.49, "maxLat": 37.52, "minLng": 126.93, "maxLng": 126.97}
+
+
+def test_search_in_map_bounds_returns_only_items_inside(client):
+    res = client.get("/api/items", query_string=DONGJAK_BOUNDS)
+    assert res.status_code == 200
+    names = titles(res)
+    assert "검정 가죽 지갑" in names        # 노량진
+    assert "파란색 장우산" in names         # 흑석
+    assert "검은 뿔테 안경" not in names    # 강남 — 범위 밖
+    assert "노트북 파우치" not in names     # 홍대 — 범위 밖
+    for item in res.get_json()["items"]:
+        assert 37.49 <= item["lat"] <= 37.52 and 126.93 <= item["lng"] <= 126.97
+
+
+def test_search_in_map_bounds_combines_with_other_filters(client):
+    res = client.get("/api/items", query_string={**DONGJAK_BOUNDS, "category": "지갑"})
+    assert sorted(titles(res)) == ["검정 가죽 지갑", "학생증이 든 카드지갑"]
+
+
+@pytest.mark.parametrize("bounds", [
+    {"minLat": 37.49, "maxLat": 37.52, "minLng": 126.93},            # 하나 빠짐
+    {**DONGJAK_BOUNDS, "minLat": "abc"},
+    {**DONGJAK_BOUNDS, "minLat": 37.6},                              # min > max
+    {**DONGJAK_BOUNDS, "maxLng": 200},
+])
+def test_search_rejects_invalid_map_bounds(client, bounds):
+    res = client.get("/api/items", query_string=bounds)
+    assert res.status_code == 400
+    assert res.get_json()["code"] == "INVALID_BOUNDS"
+
+
+def test_search_results_include_photo_url_field(client):
+    items = client.get("/api/items").get_json()["items"]
+    assert items and all("photoUrl" in item for item in items)
+    assert all(item["photoUrl"] is None for item in items)  # 샘플 데이터에는 사진이 없음
