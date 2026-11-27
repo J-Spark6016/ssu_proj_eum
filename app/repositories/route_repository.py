@@ -78,3 +78,8 @@ class MemoryRouteRepository(RouteRepository):
                 return False
             del self._routes[route_id]
             return True
+
+    def delete_all_for_user(self, user_id):
+        with self._lock:
+            for route_id in [r.id for r in self._routes.values() if r.user_id == user_id]:
+                del self._routes[route_id]

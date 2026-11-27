@@ -68,6 +68,27 @@ class MySQLUserRepository(UserRepository):
     def find_by_id(self, user_id: int) -> User | None:
         return self._find(f"{_SELECT_USER} WHERE id = %s", user_id)
 
+    def replace_password(self, user_id: int, old_hash: str, new_hash: str) -> bool:
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.execute("UPDATE users SET password_hash = %s WHERE id = %s AND BINARY password_hash = BINARY %s", (new_hash, user_id, old_hash))
+            changed = cursor.rowcount == 1
+            connection.commit()
+            return changed
+
+    def delete_account(self, user_id: int, password_hash: str) -> bool:
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.execute("SELECT id FROM users WHERE id = %s AND BINARY password_hash = BINARY %s FOR UPDATE", (user_id, password_hash))
+            if cursor.fetchone() is None:
+                return False
+            cursor.execute("SELECT DISTINCT p.image_url FROM item_photos p JOIN found_items f ON f.id = p.item_id WHERE f.user_id = %s", (user_id,))
+            photos = [row[0] for row in cursor.fetchall()]
+            cursor.execute("DELETE FROM found_items WHERE user_id = %s", (user_id,))
+            for url in sorted(set(photos)):
+                cursor.execute("DELETE a FROM item_photo_assets a LEFT JOIN item_photos p ON p.image_url = a.image_url WHERE a.image_url = %s AND p.id IS NULL", (url,))
+            cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
+            connection.commit()
+            return True
+
     def find_by_login_id(self, login_id: str) -> User | None:
         return self._find(f"{_SELECT_USER} WHERE login_id = %s", login_id)
 

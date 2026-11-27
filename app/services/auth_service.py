@@ -60,6 +60,24 @@ class AuthService:
     def get_user(self, user_id: int) -> User | None:
         return self.users.find_by_id(user_id)
 
+    def change_password(self, user: User, current: str, new: str) -> str:
+        if not check_password_hash(user.password_hash, current):
+            raise AuthError("INVALID_CURRENT_PASSWORD", "현재 비밀번호가 올바르지 않아요.")
+        if not is_valid_password(new):
+            raise AuthError("INVALID_PASSWORD", PASSWORD_RULE_MESSAGE)
+        if check_password_hash(user.password_hash, new):
+            raise AuthError("PASSWORD_UNCHANGED", "현재와 다른 비밀번호를 입력해주세요.")
+        new_hash = generate_password_hash(new)
+        if not self.users.replace_password(user.id, user.password_hash, new_hash):
+            raise AuthError("STALE_PASSWORD", "비밀번호가 변경됐어요. 다시 로그인해주세요.")
+        return new_hash
+
+    def delete_account(self, user: User, password: str) -> None:
+        if not check_password_hash(user.password_hash, password):
+            raise AuthError("INVALID_CURRENT_PASSWORD", "비밀번호가 올바르지 않아요.")
+        if not self.users.delete_account(user.id, user.password_hash):
+            raise AuthError("STALE_PASSWORD", "계정 정보가 변경됐어요. 다시 로그인해주세요.")
+
     # ── 회원가입 ────────────────────────────────────────────────
     def is_login_id_available(self, login_id: str) -> bool:
         if not is_valid_login_id(login_id):

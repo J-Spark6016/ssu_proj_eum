@@ -59,6 +59,7 @@
   const remove = (id) => write('DELETE', `/api/items/${encodeURIComponent(id)}`);
   const inquiryPath = (id) => `/api/items/${encodeURIComponent(id)}/inquiries`;
   const inquiries = (id) => get(inquiryPath(id));
+  const myInquiries = () => get('/api/items/inquiries/mine');
   const inquire = (id, message) => write('POST', inquiryPath(id), { message });
   const reply = (id, inquiryId, message) => write('POST', `${inquiryPath(id)}/${encodeURIComponent(inquiryId)}/reply`, { message });
   const detail = (id) => get(`/api/items/public/${encodeURIComponent(id)}`);
@@ -80,5 +81,5 @@
   }
 
   window.EumItems = { nearby, list, publicFeed, filters, register, registration, detail, detailUrl, card, editable, edit, resolve, remove,
-    inquiries, inquire, reply, mapUrl, publicListUrl };
+    inquiries, myInquiries, inquire, reply, mapUrl, publicListUrl };
 })();

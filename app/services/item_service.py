@@ -205,6 +205,10 @@ class ItemService:
         self._require_repository()
         return self._owned_result(self.repository.inquiries(user_id, item_id))
 
+    def my_inquiries(self, user_id):
+        self._require_repository()
+        return self.repository.my_inquiries(user_id)
+
     def inquire(self, user_id, item_id, message):
         self._require_repository()
         try:

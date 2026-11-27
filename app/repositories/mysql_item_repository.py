@@ -318,6 +318,15 @@ class MySQLItemRepository(FoundItemRepository):
             connection.commit()
             return photos
 
+    def my_inquiries(self, user_id):
+        with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
+            cursor.execute("SELECT i.id, i.item_id, i.message, i.reply, i.created_at, f.title "
+                           "FROM item_inquiries i JOIN found_items f ON f.id = i.item_id "
+                           "WHERE i.sender_id = %s ORDER BY i.id DESC", (user_id,))
+            return [{"id": row["id"], "itemId": row["item_id"], "title": row["title"],
+                     "message": row["message"], "reply": row["reply"],
+                     "sentAt": row["created_at"].isoformat() + "Z"} for row in cursor.fetchall()]
+
     def inquiries(self, user_id, item_id):
         with self._connection() as connection, connection.cursor(dictionary=True) as cursor:
             cursor.execute("SELECT user_id FROM found_items WHERE id = %s", (item_id,))

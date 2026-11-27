@@ -199,8 +199,7 @@ def test_existing_sample_records_work_without_owner_or_contact(mysql_app):
 def test_list_shows_cover_photo_of_registered_item(mysql_app):
     app, repo, user = mysql_app
     client = app.test_client()
-    with client.session_transaction() as session:
-        session["user_id"] = user.id
+    assert client.post("/api/auth/login", json={"loginId": user.login_id, "password": "Dbtest123!"}).status_code == 200
     form = {
         "submission-key": str(uuid4()), "report-type": "found", "item-name": "대표 사진 목록 검증",
         "category": "지갑", "description": "자동 검증용 데이터", "found-date": "2026-11-19",

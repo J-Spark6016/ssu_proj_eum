@@ -129,6 +129,13 @@ def remove_item(item_id):
     return jsonify(ok=True)
 
 
+@bp.get("/inquiries/mine")
+def my_inquiries():
+    response = jsonify(inquiries=current_app.extensions["item_service"].my_inquiries(_user_id()))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.get("/<int:item_id>/inquiries")
 def list_inquiries(item_id):
     response = jsonify(**current_app.extensions["item_service"].inquiries(_user_id(), item_id))

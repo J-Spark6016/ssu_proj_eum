@@ -32,6 +32,10 @@ class UserRepositoryTimeoutError(Exception):
 
 class UserRepository(ABC):
     @abstractmethod
+    def delete_account(self, user_id: int, password_hash: str) -> bool: ...
+    @abstractmethod
+    def replace_password(self, user_id: int, old_hash: str, new_hash: str) -> bool: ...
+    @abstractmethod
     def find_by_id(self, user_id: int) -> User | None: ...
 
     @abstractmethod
@@ -52,6 +56,22 @@ class MemoryUserRepository(UserRepository):
 
     def find_by_id(self, user_id: int) -> User | None:
         return self._users.get(user_id)
+
+    def replace_password(self, user_id: int, old_hash: str, new_hash: str) -> bool:
+        with self._lock:
+            user = self._users.get(user_id)
+            if user is None or user.password_hash != old_hash:
+                return False
+            user.password_hash = new_hash
+            return True
+
+    def delete_account(self, user_id: int, password_hash: str) -> bool:
+        with self._lock:
+            user = self._users.get(user_id)
+            if user is None or user.password_hash != password_hash:
+                return False
+            del self._users[user_id]
+            return True
 
     def find_by_login_id(self, login_id: str) -> User | None:
         return next((u for u in self._users.values() if u.login_id == login_id), None)

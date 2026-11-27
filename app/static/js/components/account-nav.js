@@ -7,8 +7,10 @@
   if (!nav || !window.EumAuth) return;
 
   function renderLoggedIn(user) {
-    const name = document.createElement("span");
+    const name = document.createElement("a");
     name.className = "account-user";
+    name.href = "../mypage/index.html";
+    name.setAttribute("aria-label", "마이페이지");
     name.textContent = `${user.nickname}님`; // textContent: 닉네임에 HTML이 들어 있어도 그대로 글자로만 표시
 
     const logout = document.createElement("button");

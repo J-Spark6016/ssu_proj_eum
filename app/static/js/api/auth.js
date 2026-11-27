@@ -22,7 +22,7 @@
     try {
       response = await fetch(`/api/auth${path}`, {
         method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
+        headers: body ? { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
         credentials: "same-origin",
       });
@@ -40,6 +40,8 @@
     me: () => request("GET", "/me"),
     checkId: (loginId) => request("GET", `/check-id?loginId=${encodeURIComponent(loginId)}`),
     signup: (loginId, password) => request("POST", "/signup", { loginId, password }),
+    changePassword: (currentPassword, newPassword) => request("POST", "/password", { currentPassword, newPassword }),
+    withdraw: (password) => request("POST", "/withdraw", { password }),
   };
 
   // ── mock: 서버의 테스트 계정(app/repositories/user_repository.py)과 같은 계정 ──
@@ -92,5 +94,7 @@
     },
   };
 
+  mockApi.changePassword = async () => ({ ok: false, code: "SERVER_REQUIRED", message: "서버에서 다시 시도해주세요." });
+  mockApi.withdraw = mockApi.changePassword;
   window.EumAuth = { mode, ...(mode === "mock" ? mockApi : serverApi) };
 })();
